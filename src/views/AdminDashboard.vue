@@ -62,12 +62,7 @@ onMounted(() => {
 
 async function fetchPollStatistics() {
   try {
-    // Replace with your actual API calls
-    // const response = await PollServices.getStatistics();
-    // activePolls.value = response.data.active;
-    // totalResponses.value = response.data.totalResponses;
-    // upcomingPolls.value = response.data.upcoming;
-    // finishedPolls.value = response.data.finished;
+    
 
     console.log("Fetching poll statistics...");
   } catch (error) {

@@ -33,38 +33,118 @@
     </v-card>
 
     <v-dialog persistent v-model="isCreateAccount" max-width="600">
-      <v-card class="pa-6 rounded-lg">
-        <v-card-title class="text-h6 font-weight-bold">
-          Create Your Reading Account
-        </v-card-title>
-        <v-card-text>
-          <v-text-field v-model="user.firstName" label="First Name" prepend-icon="mdi-book-open" required dense
-            hide-details="auto" autocomplete="given-name" />
-          <v-text-field v-model="user.lastName" label="Last Name" prepend-icon="mdi-book" required dense
-            hide-details="auto" autocomplete="family-name" />
-          <v-text-field v-model="user.email" label="Email" prepend-icon="mdi-email-outline" required dense
-            hide-details="auto" :rules="[v => /.+@.+\..+/.test(v) || 'Enter a valid email']" autocomplete="email" />
-          <v-text-field v-model="user.password" :type="showPassword ? 'text' : 'password'" label="Password"
-            prepend-icon="mdi-lock-outline" required dense hide-details="auto" :rules="[v => v.length >= 6 || 'Password must be at least 6 characters',
-            v => /[A-Z]/.test(v) || 'Must include an uppercase letter',
-            v => /[a-z]/.test(v) || 'Must include a lowercase letter',
-            v => /\d/.test(v) || 'Must include a number',
-            v => /[\W_]/.test(v) || 'Must include a special character'
-            ]" autocomplete="new-password">
-            <template #append>
-              <v-icon class="cursor-pointer" @click="togglePasswordVisibility">
-                {{ showPassword ? "mdi-eye" : "mdi-eye-off" }}
-              </v-icon>
-            </template>
-          </v-text-field>
-        </v-card-text>
+    <v-card class="pa-6 rounded-lg">
+      <v-card-title class="text-h6 font-weight-bold">
+        Create Your Account
+      </v-card-title>
 
-        <v-card-actions class="d-flex justify-end">
-          <v-btn text color="red" @click="closeCreateAccount">Cancel</v-btn>
-          <v-btn color="primary" @click="createAccount">Register</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      <v-card-text>
+        <v-text-field
+  v-model="user.firstName"
+  label="First Name"
+  prepend-icon="mdi-book-open"
+  :rules="[
+    v => !!v || 'First name is required',
+    v => v.length >= 2 || 'At least 2 characters'
+  ]"
+  required dense hide-details="auto"
+  autocomplete="given-name"
+/>
+
+<v-text-field
+  v-model="user.lastName"
+  label="Last Name"
+  prepend-icon="mdi-book"
+  :rules="[
+    v => !!v || 'Last name is required',
+    v => v.length >= 2 || 'At least 2 characters'
+  ]"
+  required dense hide-details="auto"
+  autocomplete="family-name"
+/>
+
+
+        <v-select
+          v-model="user.role"
+          :items="['Student', 'Instructor', 'Admin']"
+          label="Role"
+          prepend-icon="mdi-account-circle"
+          dense required hide-details="auto"
+        />
+
+        <v-select
+          v-if="user.role?.toLowerCase() === 'student'"
+          v-model="user.subRole"
+          :items="['Undergraduate', 'Graduate']"
+          label="Student Type"
+          prepend-icon="mdi-school"
+          dense required hide-details="auto"
+        />
+
+        <v-text-field
+          v-if="user.role?.toLowerCase() === 'instructor' || user.role?.toLowerCase() === 'admin'"
+          v-model="user.instructorCode"
+          :label="user.role?.toLowerCase() === 'admin' ? 'Admin Access Code' : 'Instructor Access Code'"
+          prepend-icon="mdi-key"
+          dense required hide-details="auto"
+          :rules="[
+                    v => !!v || `${user.role} code is required`,
+                    v => v.length >= 6 || 'Code must be at least 6 characters',
+                    v => {
+                      const code = v?.toUpperCase() || '';
+                      if (user.role === 'Admin' && code.includes('OC-FACULTY')) {
+                        return 'Use only Admin code, not Faculty code';
+                      }
+                      if (user.role === 'Instructor' && code.includes('OC-ADMIN')) {
+                        return 'Use only Faculty code, not Admin code';
+                      }
+                      return true;
+                    }
+                  ]"
+  
+
+        />
+
+        <v-text-field
+          v-model="user.email"
+          label="Email"
+          prepend-icon="mdi-email-outline"
+          required dense hide-details="auto"
+          :rules="[v => /.+@.+\..+/.test(v) || 'Enter a valid email']"
+          autocomplete="email"
+        />
+
+        <v-text-field
+  v-model="user.password"
+  :type="showPassword ? 'text' : 'password'"
+  label="Password"
+  prepend-icon="mdi-lock-outline"
+  dense required hide-details="auto"
+  autocomplete="new-password"
+  :rules="[
+    v => !!v || 'Password is required',
+    v => v.length >= 6 || 'At least 6 characters',
+    v => /[A-Z]/.test(v) || 'Must include an uppercase letter',
+    v => /[a-z]/.test(v) || 'Must include a lowercase letter',
+    v => /\d/.test(v) || 'Must include a number',
+    v => /[\W_]/.test(v) || 'Must include a special character'
+  ]"
+>
+  <template #append>
+    <v-icon class="cursor-pointer" @click="togglePasswordVisibility">
+      {{ showPassword ? "mdi-eye" : "mdi-eye-off" }}
+    </v-icon>
+  </template>
+</v-text-field>
+
+      </v-card-text>
+
+      <v-card-actions class="d-flex justify-end">
+        <v-btn text color="red" @click="closeCreateAccount">Cancel</v-btn>
+        <v-btn color="primary" @click="createAccount">Register</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 
     <v-snackbar v-model="snackbar.value" :color="snackbar.color" timeout="3000" rounded elevation="6">
       {{ snackbar.text }}
@@ -89,11 +169,15 @@ const snackbar = ref({
   text: "",
 });
 
+// Include all possible fields
 const user = ref({
   firstName: "",
   lastName: "",
   email: "",
   password: "",
+  role: "",
+  subRole: "",
+  instructorCode: ""
 });
 
 function togglePasswordVisibility() {
@@ -113,18 +197,9 @@ async function login() {
   try {
     const { user: loggedInUser, token } = await UserServices.loginUser(user.value);
 
-    console.log("Logged in user:", loggedInUser); // Debug log to check user data
-    console.log("Token:", token); // Debug log to check token
-
-    if (!loggedInUser) {
-      throw new Error("Login failed: user data missing.");
-    }
-
-    // Save user and token separately
     localStorage.setItem("user", JSON.stringify(loggedInUser));
     localStorage.setItem("authToken", token);
 
-    // Set axios default header
     import("axios").then(({ default: axios }) => {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
     });
@@ -135,10 +210,14 @@ async function login() {
       text: "Login successful!",
     };
 
-    // Use optional chaining to safely check firstLogin flag
-    if (loggedInUser?.firstLogin) {
-      router.push({ name: "selectGenres" });
-    } else {
+    if (loggedInUser.isAdmin) {
+      router.push({ name: "adminDashboard" });
+    }
+    else if (loggedInUser.role && loggedInUser.role.toLowerCase() === "instructor")
+ {
+      router.push({ name: "instructorDashboard" });
+    }
+    else {
       router.push({ name: "home" });
     }
 
@@ -152,13 +231,50 @@ async function login() {
   }
 }
 
-
 async function createAccount() {
-  if (!user.value.firstName || !user.value.lastName || !user.value.email || !user.value.password) {
+  // Validate required fields
+  if (!user.value.firstName || !user.value.lastName || !user.value.email || !user.value.password || !user.value.role) {
     snackbar.value = {
       value: true,
       color: "error",
-      text: "All fields are required!",
+      text: "All fields are required, including role!",
+    };
+    return;
+  }
+
+  if (user.value.role === "Student" && !user.value.subRole) {
+    snackbar.value = {
+      value: true,
+      color: "error",
+      text: "Student type is required for Students.",
+    };
+    return;
+  }
+
+  const code = user.value.instructorCode?.toUpperCase();
+
+  if ((user.value.role === "Instructor" || user.value.role === "Admin") && !code) {
+    snackbar.value = {
+      value: true,
+      color: "error",
+      text: `Access code is required for ${user.value.role}s.`,
+    };
+    return;
+  }
+  if (user.value.role === "Admin" && code.includes("OC-FACULTY")) {
+    snackbar.value = {
+      value: true,
+      color: "error",
+      text: "Use only Admin access code, not Faculty code.",
+    };
+    return;
+  }
+
+  if (user.value.role === "Instructor" && code.includes("OC-ADMIN")) {
+    snackbar.value = {
+      value: true,
+      color: "error",
+      text: "Use only Faculty access code, not Admin code.",
     };
     return;
   }
@@ -172,11 +288,6 @@ async function createAccount() {
       text: "Account created successfully!",
     };
 
-    // Populate login fields automatically
-    user.value.email = user.value.email;
-    user.value.password = user.value.password;
-
-    // Close the Create Account modal
     isCreateAccount.value = false;
 
   } catch (error) {
@@ -189,12 +300,16 @@ async function createAccount() {
   }
 }
 
+
 function resetForm() {
   user.value = {
     firstName: "",
     lastName: "",
     email: "",
     password: "",
+    role: "",
+    subRole: "",
+    instructorCode: ""
   };
 }
 
@@ -213,45 +328,38 @@ function closeSnackBar() {
 
 <style scoped>
 .fill-height {
-  height: 250vh;
-  width: 1300vw;
-  background: url('../components/assests/book.jpg') no-repeat center center;
-  background-size: 100%;
+  height: 100vh;
+  width: 100vw;
+  background-color: #f5f7fa; /* Soft neutral background */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
 }
 
-/* Login Card: Clean and modern */
 .login-card {
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 4px 12px rgba(0, 110, 255, 0.2);
-  /* Softer, more natural shadow */
-  border-radius: 5x;
-  /* Adjusted for a sleeker look */
-  padding: 10px;
-  /* Reduced padding for better spacing */
-  width: 1400px;
-  /* Ensures consistent sizing */
-  max-width: 80%;
-  /* Responsive design for smaller screens */
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 110, 255, 0.1);
+  border-radius: 12px;
+  padding: 40px;
+  width: 100%;
+  max-width: 500px;
 }
 
-/* Updated Typography */
 .login-card .text-h4 {
   font-family: "Poppins", sans-serif;
   color: #333333;
   font-size: 2rem;
-  font-weight: 1600;
+  font-weight: 600;
   text-align: center;
 }
 
-
 .book-btn {
   background-color: #3b5998;
-  /* Deep blue */
   color: white;
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   font-weight: bold;
-  border-radius: 20px;
+  border-radius: 8px;
   padding: 12px;
   transition: all 0.3s ease;
 }
@@ -267,6 +375,7 @@ function closeSnackBar() {
   align-items: center;
   font-size: 1rem;
   color: #2c2c2c;
+  margin-top: 12px;
 }
 
 .signup-text {
@@ -284,11 +393,9 @@ function closeSnackBar() {
   color: #5271b3;
 }
 
-
-
-/* Transitions for a smooth feel */
 .create-link,
 .book-btn {
   transition: all 0.3s ease;
 }
 </style>
+

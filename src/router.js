@@ -5,6 +5,8 @@ const routes = [
   { path: "/login", name: "login", component: () => import("/src/views/Login.vue") },
   { path: "/home", name: "home", component: () => import("/src/views/Home.vue") },
   { path: "/profile", name: "profile", component: () => import("/src/views/Profile.vue") },
+  { path: "/instructor", name: "instructorDashboard", component: () => import("/src/views/InstructorDashboard.vue") },
+
   { path: "/admin/dashboard", name: "adminDashboard", component: () => import("/src/views/AdminDashboard.vue") },
 ];
 
