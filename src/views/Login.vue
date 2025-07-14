@@ -67,7 +67,7 @@
         <v-select
           v-model="user.role"
           :items="['Student', 'Instructor', 'Admin']"
-          label="Role"
+          label="Select your Role"
           prepend-icon="mdi-account-circle"
           dense required hide-details="auto"
         />
@@ -253,6 +253,7 @@ async function createAccount() {
 
   const code = user.value.instructorCode?.toUpperCase();
 
+  // Validation for Admin/Instructor codes
   if ((user.value.role === "Instructor" || user.value.role === "Admin") && !code) {
     snackbar.value = {
       value: true,
@@ -261,7 +262,14 @@ async function createAccount() {
     };
     return;
   }
-  if (user.value.role === "Admin" && code.includes("OC-FACULTY")) {
+
+  const roleCodeMapping = {
+    Admin: "OC-ADMIN",
+    Instructor: "OC-FACULTY",
+  };
+
+  // Role-specific code validation
+  if (user.value.role === "Admin" && code.includes(roleCodeMapping.Instructor)) {
     snackbar.value = {
       value: true,
       color: "error",
@@ -270,15 +278,16 @@ async function createAccount() {
     return;
   }
 
-  if (user.value.role === "Instructor" && code.includes("OC-ADMIN")) {
+  if (user.value.role === "Instructor" && code.includes(roleCodeMapping.Admin)) {
     snackbar.value = {
       value: true,
       color: "error",
-      text: "Use only Faculty access code, not Admin code.",
+      text: "Use only Instructor access code, not Admin code.",
     };
     return;
   }
 
+  // Proceed with sending the data to backend if validation passed
   try {
     await UserServices.addUser(user.value);
 
@@ -299,6 +308,8 @@ async function createAccount() {
     };
   }
 }
+
+
 
 
 function resetForm() {

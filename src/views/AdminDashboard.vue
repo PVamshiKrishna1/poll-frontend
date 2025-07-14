@@ -1,45 +1,79 @@
 <template>
   <v-container>
-    <h1>Polls Dashboard</h1>
+    <h1>Admin Dashboard</h1>
     <Snackbar ref="snackbar" />
 
-    <!-- Statistics Cards -->
+    <!-- Stats Cards -->
     <v-row class="mb-4">
       <v-col cols="6" md="3">
-        <v-card class="stats-card">
+        <v-card class="stats-card clickable" @click="showUsers('Student')">
           <v-card-text class="text-center">
-            <div class="stats-number">{{ activePolls }}</div>
-            <div class="stats-label">Active Polls</div>
+            <div class="stats-number">{{ studentCount }}</div>
+            <div class="stats-label">Students</div>
           </v-card-text>
         </v-card>
       </v-col>
+
       <v-col cols="6" md="3">
-        <v-card class="stats-card" elevation="10">
+        <v-card class="stats-card clickable" @click="showUsers('Instructor')">
           <v-card-text class="text-center">
-            <div class="stats-number">{{ totalResponses }}</div>
-            <div class="stats-label">Total Responses</div>
-          </v-card-text>
-        </v-card>
-      </v-col>
-      <v-col cols="6" md="3">
-        <v-card class="stats-card">
-          <v-card-text class="text-center">
-            <div class="stats-number">{{ upcomingPolls }}</div>
-            <div class="stats-label">Upcoming Polls</div>
-          </v-card-text>
-        </v-card>
-      </v-col>
-      <v-col cols="6" md="3">
-        <v-card class="stats-card">
-          <v-card-text class="text-center">
-            <div class="stats-number">{{ finishedPolls }}</div>
-            <div class="stats-label">Finished Polls</div>
+            <div class="stats-number">{{ instructorCount }}</div>
+            <div class="stats-label">Instructors</div>
           </v-card-text>
         </v-card>
       </v-col>
     </v-row>
 
-    <v-btn class="add-button" color="primary" @click="handleAddPoll">Add Poll</v-btn>
+    <!-- User Details Modal -->
+    <v-dialog v-model="showDialog" max-width="1000px" persistent>
+      <v-card class="modal-card">
+        <v-card-title class="modal-header">
+          <div class="header-content">
+            <v-icon class="mr-2" color="white">
+              {{ selectedRole === 'Student' ? 'mdi-school' : 'mdi-account-tie' }}
+            </v-icon>
+            <span class="modal-title">{{ selectedRole }}s ({{ userList.length }})</span>
+          </div>
+          <v-btn icon variant="text" @click="showDialog = false">
+            <v-icon color="white">mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+        
+        <v-divider></v-divider>
+        
+        <v-card-text class="modal-content">
+          <v-data-table
+            :headers="headers"
+            :items="userList"
+            :loading="loading"
+            class="elevation-1"
+            :items-per-page="10"
+            :loading-text="'Loading users...'"
+            no-data-text="No users found"
+          >
+            <template v-slot:item.createdAt="{ item }">
+              <v-chip size="small" color="grey" variant="outlined">
+                {{ formatDate(item.createdAt) }}
+              </v-chip>
+            </template>
+            
+            <template v-slot:item.subRole="{ item }">
+              <v-chip 
+                size="small" 
+                :color="getSubRoleColor(item.subRole)"
+                variant="tonal"
+              >
+                {{ item.subRole || 'N/A' }}
+              </v-chip>
+            </template>
+            
+            <template v-slot:item.email="{ item }">
+              <span class="text-primary">{{ item.email }}</span>
+            </template>
+          </v-data-table>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
 
@@ -47,96 +81,164 @@
 import { ref, onMounted } from "vue";
 import Snackbar from "../components/Snackbar.vue";
 
+// Refs
 const snackbar = ref(null);
+const studentCount = ref(0);
+const instructorCount = ref(0);
+const showDialog = ref(false);
+const selectedRole = ref('');
+const userList = ref([]);
+const loading = ref(false);
 
-// Poll statistics
-const activePolls = ref(12);
-const totalResponses = ref(2847);
-const upcomingPolls = ref(5);
-const finishedPolls = ref(38);
+// Your backend URL
+const BASE_URL = "http://localhost:3201/pollapi";
+
+// Table headers - will be updated based on role
+const headers = ref([]);
 
 onMounted(() => {
-  // You can fetch poll statistics here
-  fetchPollStatistics();
+  fetchDashboardStats();
 });
 
-async function fetchPollStatistics() {
+async function fetchDashboardStats() {
   try {
+    const response = await fetch(`${BASE_URL}/user-stats`, {
+      credentials: "include",
+    });
     
+    if (!response.ok) {
+      throw new Error(`Error: ${response.status}`);
+    }
 
-    console.log("Fetching poll statistics...");
+    const data = await response.json();
+    studentCount.value = data.studentCount || 0;
+    instructorCount.value = data.instructorCount || 0;
   } catch (error) {
-    console.error("Error fetching poll statistics:", error);
-    snackbar.value.showMessage("Failed to load poll statistics.", "error");
+    console.error("Error:", error);
+    snackbar.value.showMessage("Could not load stats", "error");
   }
 }
 
-function handleAddPoll() {
-  // Handle add poll action without popup
-  console.log("Add poll button clicked");
-  snackbar.value.showMessage("Add poll functionality will be implemented here.", "info");
+async function showUsers(role) {
+  selectedRole.value = role;
+  showDialog.value = true;
+  loading.value = true;
+  
+  // Set headers based on role
+  if (role === 'Student') {
+    headers.value = [
+      { title: 'ID', key: 'id' },
+      { title: 'First Name', key: 'firstName' },
+      { title: 'Last Name', key: 'lastName' },
+      { title: 'Email', key: 'email' },
+      { title: 'Student Type', key: 'subRole' },
+      { title: 'Created Date', key: 'createdAt' },
+    ];
+  } else {
+    headers.value = [
+      { title: 'ID', key: 'id' },
+      { title: 'First Name', key: 'firstName' },
+      { title: 'Last Name', key: 'lastName' },
+      { title: 'Email', key: 'email' },
+      { title: 'Created Date', key: 'createdAt' },
+    ];
+  }
+  
+  try {
+    const response = await fetch(`${BASE_URL}/users/${role}`, {
+      credentials: "include",
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    userList.value = data;
+  } catch (error) {
+    console.error("Error:", error);
+    snackbar.value.showMessage("Could not load users", "error");
+  } finally {
+    loading.value = false;
+  }
+}
+
+function formatDate(dateString) {
+  return new Date(dateString).toLocaleDateString();
+}
+
+function getSubRoleColor(subRole) {
+  // Two-tone color scheme: blue for undergrad, green for grad
+  const undergradLevels = ['Freshman', 'Sophomore', 'Junior', 'Senior', 'Undergraduate'];
+  const gradLevels = ['Graduate', 'PhD', 'Masters'];
+  
+  if (undergradLevels.includes(subRole)) {
+    return 'blue';
+  } else if (gradLevels.includes(subRole)) {
+    return 'green';
+  }
+  return 'grey';
 }
 </script>
 
 <style scoped>
-.stats-card {
-  color: rgb(0, 0, 0);
-  margin-bottom: 18px;
-}
-
 .stats-number {
-  font-size: 2rem;
+  font-size: 28px;
   font-weight: bold;
-  line-height: 1;
 }
 
 .stats-label {
-  font-size: 0.875rem;
-  margin-top: 4px;
+  font-size: 14px;
+  color: #666;
 }
 
-.add-button {
-  width: 516px;
-  height: 44px;
-  padding: 0 16px;
+.clickable {
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.modal-card {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.modal-header {
+  background-color: #1976d2;
+  color: white;
+  padding: 20px 24px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-family: Mulish;
-  font-size: 16px;
-  line-height: 26px;
-  font-weight: 400;
-  color: #FFFFFF !important;
-  background: #71B2AB !important;
-  opacity: 1;
-  border: none !important;
-  border-radius: 4px !important;
-  margin-bottom: 20px;
-  box-shadow: none !important;
+  justify-content: space-between;
 }
 
-.add-button:hover {
-  color: #FFFFFF !important;
-  background: #50958E !important;
-  box-shadow: none !important;
+.header-content {
+  display: flex;
+  align-items: center;
 }
 
-.add-button:hover:active {
-  color: #FFFFFF !important;
-  background: #45807B !important;
+.modal-title {
+  font-size: 1.4rem;
+  font-weight: 500;
 }
 
-.add-button:disabled {
-  opacity: 0.4;
+.modal-content {
+  padding: 24px;
+  background-color: #f5f5f5;
 }
 
-/* Override Vuetify default button styles */
-.add-button.v-btn {
-  text-transform: none;
-  letter-spacing: normal;
+.v-data-table {
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: white;
 }
 
-.add-button.v-btn::before {
-  display: none;
+.text-primary {
+  color: #1976d2 !important;
+  font-weight: 500;
 }
 </style>
