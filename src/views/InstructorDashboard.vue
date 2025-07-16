@@ -315,7 +315,10 @@ function removeQuestion(i) {
   currentPoll.value.questions.splice(i, 1)
 }
 
-
+function formatDateTime(dateTime) {
+  if (!dateTime) return "N/A";
+  return new Date(dateTime).toLocaleString();
+}
 const activePolls   = computed(() => polls.value.filter(p => p.status !== 'Closed'))
 const archivedPolls = computed(() => polls.value.filter(p => p.status === 'Closed'))
 
