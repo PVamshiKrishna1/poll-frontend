@@ -10,50 +10,47 @@
     </v-row>
 
     <!-- Active Polls -->
-    <!-- Active Polls -->
-<v-sheet class="section-block mb-8">
-  <h2 class="mb-4">Active Polls</h2>
-  <v-row>
-    <v-col v-for="(poll, i) in activePolls" :key="i" cols="12" md="6">
-      <v-card class="poll-card">
-        <v-card-title>{{ poll.title }}</v-card-title>
-        <v-card-text>
-          <p>{{ poll.description }}</p>
-          <p><strong>Publish to Class:</strong> {{ poll.visibility }}</p>
-          <p><strong>Start:</strong> {{ formatDateTime(poll.startDateTime) }}</p>
-          <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
-          <p><strong>Password:</strong> {{ poll.password || 'None' }}</p>
-        </v-card-text>
-        <v-card-actions>
-          <v-btn small @click="editPoll(poll, i)">Edit</v-btn>
-          <v-btn small color="red" @click="deletePoll(i)">Delete</v-btn>
-          <v-btn small color="grey" @click="archivePoll(i)">Archive</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-col>
-  </v-row>
-</v-sheet>
+    <v-sheet class="section-block mb-8">
+      <h2 class="mb-4">Active Polls</h2>
+      <v-row>
+        <v-col v-for="(poll, i) in activePolls" :key="poll.id" cols="12" md="6">
+          <v-card class="poll-card">
+            <v-card-title>{{ poll.title }}</v-card-title>
+            <v-card-text>
+              <p>{{ poll.description }}</p>
+              <p><strong>Publish to Class:</strong> {{ poll.visibility }}</p>
+              <p><strong>Start:</strong> {{ formatDateTime(poll.startDateTime) }}</p>
+              <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
+              <p><strong>Password:</strong> {{ poll.password || 'None' }}</p>
+            </v-card-text>
+            <v-card-actions>
+              <v-btn small @click="editPoll(poll, i)">Edit</v-btn>
+              <v-btn small color="red" @click="deletePoll(poll.id, i)">Delete</v-btn>
+              <v-btn small color="grey" @click="archivePoll(poll.id, i)">Archive</v-btn>
+            </v-card-actions>
+          </v-card>
+        </v-col>
+      </v-row>
+    </v-sheet>
 
-<!-- Archived Polls -->
-<v-sheet class="section-block">
-  <h2 class="mb-4">Archived Polls</h2>
-  <v-row>
-    <v-col v-for="(poll, i) in archivedPolls" :key="i" cols="12" md="6">
-      <v-card class="poll-card">
-        <v-card-title>{{ poll.title }}</v-card-title>
-        <v-card-text>
-          <p>{{ poll.description }}</p>
-          <p><strong>Status:</strong> Closed</p>
-        </v-card-text>
-      </v-card>
-    </v-col>
-  </v-row>
-</v-sheet>
-
+    <!-- Archived Polls -->
+    <v-sheet class="section-block">
+      <h2 class="mb-4">Archived Polls</h2>
+      <v-row>
+        <v-col v-for="(poll, i) in archivedPolls" :key="poll.id" cols="12" md="6">
+          <v-card class="poll-card">
+            <v-card-title>{{ poll.title }}</v-card-title>
+            <v-card-text>
+              <p>{{ poll.description }}</p>
+              <p><strong>Status:</strong> Closed</p>
+            </v-card-text>
+          </v-card>
+        </v-col>
+      </v-row>
+    </v-sheet>
 
     <!-- Create/Edit Dialog -->
     <v-dialog v-model="dialog" fullscreen scrollable transition="dialog-bottom-transition">
-
       <v-card>
         <v-card-title class="font-weight-bold">{{ editIndex >= 0 ? 'Edit Poll' : 'Create Poll' }}</v-card-title>
         <v-card-text>
@@ -61,11 +58,10 @@
           <v-textarea v-model="currentPoll.description" label="Description" rows="2"></v-textarea>
 
           <v-select
-  v-model="currentPoll.visibility"
-  label="Publish to Class"
-  :items="['All Participants', 'CS101', 'BIO202']"
-></v-select>
-
+            v-model="currentPoll.visibility"
+            label="Publish to Class"
+            :items="['All Participants', 'CS101', 'BIO202']"
+          ></v-select>
 
           <v-text-field v-model="currentPoll.password" label="Password (Optional)" type="password" placeholder="e.g., funplay12"></v-text-field>
 
@@ -126,27 +122,61 @@
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn @click="closeDialog">Cancel</v-btn>
-          <v-btn color="primary" @click="savePoll" :disabled="!currentPoll.title || currentPoll.questions.length === 0">
+          <v-btn 
+            color="primary" 
+            @click="savePoll" 
+            :disabled="!currentPoll.title || currentPoll.questions.length === 0 || saving"
+            :loading="saving"
+          >
             {{ editIndex >= 0 ? 'Update' : 'Create' }}
           </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <!-- Loading indicator -->
+    <v-overlay :value="loading">
+      <v-progress-circular indeterminate size="64"></v-progress-circular>
+    </v-overlay>
+
+    <!-- Error snackbar -->
+    <v-snackbar v-model="errorSnackbar" color="error" timeout="5000">
+      {{ errorMessage }}
+      <template v-slot:action="{ attrs }">
+        <v-btn text v-bind="attrs" @click="errorSnackbar = false">Close</v-btn>
+      </template>
+    </v-snackbar>
+
+    <!-- Success snackbar -->
+    <v-snackbar v-model="successSnackbar" color="success" timeout="3000">
+      {{ successMessage }}
+      <template v-slot:action="{ attrs }">
+        <v-btn text v-bind="attrs" @click="successSnackbar = false">Close</v-btn>
+      </template>
+    </v-snackbar>
   </v-container>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import pollService from '../services/PollServices'; // Import your existing service
 
+// Reactive state
 const polls = ref([]);
 const dialog = ref(false);
 const editIndex = ref(-1);
+const loading = ref(false);
+const saving = ref(false);
+const errorSnackbar = ref(false);
+const successSnackbar = ref(false);
+const errorMessage = ref('');
+const successMessage = ref('');
 
+// Form data
 const currentPoll = ref({
   title: '',
   description: '',
-  subject: '',
-  visibility: 'All Users',
+  visibility: 'All Participants',
   password: '',
   startDate: '',
   startTime: '',
@@ -163,31 +193,113 @@ const newQuestion = ref({
 
 const newOption = ref('');
 
+// Utility functions
+const showError = (message) => {
+  errorMessage.value = message;
+  errorSnackbar.value = true;
+};
+
+const showSuccess = (message) => {
+  successMessage.value = message;
+  successSnackbar.value = true;
+};
+
+// Load polls from database
+const loadPolls = async () => {
+  loading.value = true;
+  try {
+    const storedUser = JSON.parse(localStorage.getItem("user"));
+    if (!storedUser?.email) {
+      throw new Error("User email not found in localStorage");
+    }
+    
+    const response = await pollService.getPollsByUser(storedUser.email);
+    polls.value = response.data; 
+  } catch (error) {
+    console.error('Error loading polls:', error);
+    showError('Failed to load polls. Please try again.');
+  } finally {
+    loading.value = false;
+  }
+};
+
+// Dialog functions
 const openDialog = () => {
   resetForm();
   dialog.value = true;
 };
-
-const archivePoll = (index) => {
-  polls.value[index].status = 'Closed';
-};
-
 
 const closeDialog = () => {
   dialog.value = false;
   resetForm();
 };
 
+// Save poll to database
+const savePoll = async () => {
+  saving.value = true;
+  try {
+    const startDateTime = currentPoll.value.startDate + ' ' + currentPoll.value.startTime;
+    const pollToSave = {
+      ...currentPoll.value,
+      startDateTime,
+      status: 'Active'
+      // createdBy is automatically added in your service
+    };
+
+    if (editIndex.value >= 0) {
+      // Update existing poll
+      const pollId = polls.value[editIndex.value].id;
+      const updatedPoll = await pollService.updatePoll(pollId, pollToSave);
+      polls.value[editIndex.value] = updatedPoll;
+      showSuccess('Poll updated successfully!');
+    } else {
+      // Create new poll
+      const savedPoll = await pollService.addPoll(pollToSave);
+      polls.value.push(savedPoll);
+      showSuccess('Poll created successfully!');
+    }
+    
+    closeDialog();
+  } catch (error) {
+    console.error('Error saving poll:', error);
+    showError(error.message || 'Failed to save poll. Please try again.');
+  } finally {
+    saving.value = false;
+  }
+};
+
+// Edit poll
 const editPoll = (poll, index) => {
   editIndex.value = index;
   currentPoll.value = JSON.parse(JSON.stringify(poll));
   dialog.value = true;
 };
 
-const deletePoll = (index) => {
-  polls.value.splice(index, 1);
+// Delete poll
+const deletePoll = async (pollId, index) => {
+  try {
+    await pollService.deletePoll(pollId);
+    polls.value.splice(index, 1);
+    showSuccess('Poll deleted successfully!');
+  } catch (error) {
+    console.error('Error deleting poll:', error);
+    showError(error.message || 'Failed to delete poll. Please try again.');
+  }
 };
 
+// Archive poll
+const archivePoll = async (pollId, index) => {
+  try {
+    const archivedPoll = await pollService.archivePoll(pollId);
+    polls.value[index] = archivedPoll; // Update with the response from backend
+    showSuccess('Poll archived successfully!');
+  } catch (error) {
+    console.error('Error archiving poll:', error);
+    showError(error.message || 'Failed to archive poll. Please try again.');
+  }
+};
+
+// Question management
 const addOption = () => {
   if (newOption.value.trim()) {
     newQuestion.value.options.push(newOption.value.trim());
@@ -213,24 +325,12 @@ const removeQuestion = (i) => {
   currentPoll.value.questions.splice(i, 1);
 };
 
-const savePoll = () => {
-  const startDateTime = currentPoll.value.startDate + ' ' + currentPoll.value.startTime;
-  const pollToSave = { ...currentPoll.value, startDateTime, status: 'Active' };
-
-  if (editIndex.value >= 0) {
-    polls.value[editIndex.value] = pollToSave;
-  } else {
-    polls.value.push(pollToSave);
-  }
-  closeDialog();
-};
-
+// Reset form
 const resetForm = () => {
   currentPoll.value = {
     title: '',
     description: '',
-    subject: '',
-    visibility: 'All Users',
+    visibility: 'All Participants',
     password: '',
     startDate: '',
     startTime: '',
@@ -243,11 +343,19 @@ const resetForm = () => {
   editIndex.value = -1;
 };
 
+// Utility functions
 const formatDateTime = (dt) => new Date(dt).toLocaleString();
 
+// Computed properties
 const activePolls = computed(() => polls.value.filter(p => p.status !== 'Closed'));
 const archivedPolls = computed(() => polls.value.filter(p => p.status === 'Closed'));
+
+// Initialize component
+onMounted(() => {
+  loadPolls();
+});
 </script>
+
 
 <style scoped>
 .poll-card {

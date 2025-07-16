@@ -32,7 +32,7 @@
       </v-card-text>
     </v-card>
 
-    <v-dialog persistent v-model="isCreateAccount" max-width="600">
+    <v-dialog persistent v-model="isCreateAccount" max-width="700">
     <v-card class="pa-6 rounded-lg">
       <v-card-title class="text-h6 font-weight-bold">
         Create Your Account
