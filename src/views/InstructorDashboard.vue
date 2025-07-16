@@ -159,9 +159,9 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import pollService from '../services/PollServices'; // Import your existing service
+import pollService from '../services/PollServices'; 
 
-// Reactive state
+
 const polls = ref([]);
 const dialog = ref(false);
 const editIndex = ref(-1);
@@ -172,7 +172,7 @@ const successSnackbar = ref(false);
 const errorMessage = ref('');
 const successMessage = ref('');
 
-// Form data
+
 const currentPoll = ref({
   title: '',
   description: '',
@@ -243,17 +243,17 @@ const savePoll = async () => {
       ...currentPoll.value,
       startDateTime,
       status: 'Active'
-      // createdBy is automatically added in your service
+      
     };
 
     if (editIndex.value >= 0) {
-      // Update existing poll
+      
       const pollId = polls.value[editIndex.value].id;
       const updatedPoll = await pollService.updatePoll(pollId, pollToSave);
       polls.value[editIndex.value] = updatedPoll;
       showSuccess('Poll updated successfully!');
     } else {
-      // Create new poll
+      
       const savedPoll = await pollService.addPoll(pollToSave);
       polls.value.push(savedPoll);
       showSuccess('Poll created successfully!');
