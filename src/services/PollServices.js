@@ -11,11 +11,9 @@ export default {
             });
     },
 
-    // Get polls created by a specific user
     getPollsByUser(email) {
         const token = localStorage.getItem("authToken");
         if (!token) throw new Error("No authentication token found.");
-
         return apiClient
             .get(`/user/polls/${email}`, {
                 headers: { Authorization: `Bearer ${token}` }
@@ -27,77 +25,67 @@ export default {
             });
     },
 
-    // Add a new poll created by the current user
     async addPoll(pollData) {
         const storedUser = JSON.parse(localStorage.getItem("user"));
         const token = localStorage.getItem("authToken");
-
-        if (!storedUser?.email || !token) {
-            throw new Error("Missing user or token");
-        }
-
-        const payload = {
-            ...pollData,
-            createdBy: storedUser.email
-        };
-
-        return apiClient.post("/polls", payload, {
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
-        }).then(res => {
-            console.log("Poll created successfully:", res.data);
-            return res.data;
-        }).catch(error => {
-            console.error("Error creating poll:", error.response?.data?.message || error.message);
-            throw error;
-        });
+        if (!storedUser?.email || !token) throw new Error("Missing user or token");
+        const { startDate, startTime, ...rest } = pollData;
+        if (!startDate || !startTime) throw new Error("Start date and time are required");
+        const startDateTime = `${startDate}T${startTime}:00`;
+        const payload = { ...rest, startDateTime, createdBy: storedUser.email };
+        return apiClient
+            .post("/polls", payload, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error creating poll:", error.response?.data?.message || error.message);
+                throw error;
+            });
     },
 
-    // Update an existing poll
-    updatePoll(pollId, updatedData) {
+    updatePoll(pollId, pollData) {
         const token = localStorage.getItem("authToken");
         if (!token) throw new Error("No authentication token found.");
-
-        return apiClient.put(`/polls/${pollId}`, updatedData, {
-            headers: { Authorization: `Bearer ${token}` }
-        }).then(res => {
-            console.log("Poll updated:", res.data);
-            return res.data;
-        }).catch(error => {
-            console.error("Error updating poll:", error.response?.data?.message || error.message);
-            throw error;
-        });
+        const { startDate, startTime, ...rest } = pollData;
+        if (!startDate || !startTime) throw new Error("Start date and time are required");
+        const startDateTime = `${startDate}T${startTime}:00`;
+        const payload = { ...rest, startDateTime };
+        return apiClient
+            .put(`/polls/${pollId}`, payload, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error updating poll:", error.response?.data?.message || error.message);
+                throw error;
+            });
     },
 
-    // Delete a poll
     deletePoll(pollId) {
         const token = localStorage.getItem("authToken");
         if (!token) throw new Error("No authentication token found.");
-
-        return apiClient.delete(`/polls/${pollId}`, {
-            headers: { Authorization: `Bearer ${token}` }
-        }).then(() => {
-            console.log("Poll deleted successfully");
-        }).catch(error => {
-            console.error("Error deleting poll:", error.response?.data?.message || error.message);
-            throw error;
-        });
+        return apiClient
+            .delete(`/polls/${pollId}`, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .catch(error => {
+                console.error("Error deleting poll:", error.response?.data?.message || error.message);
+                throw error;
+            });
     },
 
-    // Archive a poll (soft-delete or update status to 'Closed')
     archivePoll(pollId) {
         const token = localStorage.getItem("authToken");
         if (!token) throw new Error("No authentication token found.");
-
-        return apiClient.patch(`/polls/${pollId}/archive`, {}, {
-            headers: { Authorization: `Bearer ${token}` }
-        }).then(res => {
-            console.log("Poll archived:", res.data);
-            return res.data;
-        }).catch(error => {
-            console.error("Error archiving poll:", error.response?.data?.message || error.message);
-            throw error;
-        });
+        return apiClient
+            .patch(`/polls/${pollId}/archive`, {}, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error archiving poll:", error.response?.data?.message || error.message);
+                throw error;
+            });
     }
 };

@@ -233,31 +233,33 @@ function openDialog(poll = null, idx = -1) {
 
 
 async function savePoll() {
+  console.log("Save button clicked");
   if (!currentPoll.value.title || !currentPoll.value.questions.length) {
-    return showError('Title and at least one question required')
+    return showError('Title and at least one question required');
   }
 
-  saving.value = true
+  saving.value = true;
   try {
-    let saved
+    let saved;
     if (editIndex.value >= 0) {
-      const id = polls.value[editIndex.value].id
-      saved = await pollService.updatePoll(id, currentPoll.value)
-      showSuccess('Poll updated')
+      const id = polls.value[editIndex.value].id;
+      saved = await pollService.updatePoll(id, currentPoll.value);
+      showSuccess('Poll updated');
     } else {
-      saved = await pollService.addPoll(currentPoll.value)
-      showSuccess('Poll created')
+      saved = await pollService.addPoll(currentPoll.value);
+      showSuccess('Poll created');
     }
 
-    await loadPolls()
-    dialog.value = false
+    await loadPolls();
+    dialog.value = false;
 
   } catch (err) {
-    showError(err.response?.data?.message || err.message || 'Save failed')
+    showError(err.response?.data?.message || err.message || 'Save failed');
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
+
 
 
 async function deletePoll(id) {
