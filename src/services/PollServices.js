@@ -1,9 +1,10 @@
 import apiClient from "./services";
 
 export default {
-    // Fetch all polls (e.g., for admin or general dashboard)
     getAllPolls() {
-        return apiClient.get("/polls")
+        return apiClient
+            .get("/polls")
+            .then(res => res.data)
             .catch(error => {
                 console.error("Error fetching polls:", error.response?.data?.message || error.message);
                 throw error;
@@ -15,12 +16,15 @@ export default {
         const token = localStorage.getItem("authToken");
         if (!token) throw new Error("No authentication token found.");
 
-        return apiClient.get(`/user/polls/${email}`, {
-            headers: { Authorization: `Bearer ${token}` }
-        }).catch(error => {
-            console.error("Error fetching user's polls:", error.response?.data?.message || error.message);
-            throw error;
-        });
+        return apiClient
+            .get(`/user/polls/${email}`, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error fetching user's polls:", error.response?.data?.message || error.message);
+                throw error;
+            });
     },
 
     // Add a new poll created by the current user

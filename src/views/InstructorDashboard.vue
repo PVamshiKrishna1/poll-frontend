@@ -107,12 +107,12 @@
 
           <v-btn class="mt-2" @click="addQuestion" :disabled="!newQuestion.text || !newQuestion.type">Add Question</v-btn>
 
-          <div v-if="currentPoll.questions.length > 0" class="mt-4">
+          <div v-if="currentPoll.questions && currentPoll.questions.length > 0" class="mt-4">
             <h4>Questions:</h4>
             <div v-for="(q, i) in currentPoll.questions" :key="i" class="question-item">
               <strong>{{ i + 1 }}. {{ q.text }} ({{ q.type }})</strong>
               <v-btn icon small @click="removeQuestion(i)"><v-icon small color="red">mdi-delete</v-icon></v-btn>
-              <div v-if="q.options?.length">
+              <div v-if="q.options && q.options.length">
                 <div v-for="(opt, j) in q.options" :key="j"> {{ String.fromCharCode(65 + j) }}. {{ opt }}</div>
               </div>
             </div>
@@ -125,7 +125,7 @@
           <v-btn 
             color="primary" 
             @click="savePoll" 
-            :disabled="!currentPoll.title || currentPoll.questions.length === 0 || saving"
+            :disabled="!currentPoll.title || !currentPoll.questions || currentPoll.questions.length === 0 || saving"
             :loading="saving"
           >
             {{ editIndex >= 0 ? 'Update' : 'Create' }}
@@ -158,202 +158,181 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import pollService from '../services/PollServices'; 
+import { ref, computed, onMounted } from 'vue'
+import pollService from '../services/PollServices'
 
+const polls        = ref([])
+const dialog       = ref(false)
+const editIndex    = ref(-1)
+const loading      = ref(false)
+const saving       = ref(false)
+const errorMsg     = ref('')
+const successMsg   = ref('')
 
-const polls = ref([]);
-const dialog = ref(false);
-const editIndex = ref(-1);
-const loading = ref(false);
-const saving = ref(false);
-const errorSnackbar = ref(false);
-const successSnackbar = ref(false);
-const errorMessage = ref('');
-const successMessage = ref('');
+// Define formatDateTime function here
+function formatDateTime(dateTime) {
+  if (!dateTime) return '';  // Return empty string if no dateTime is provided
 
+  const date = new Date(dateTime);
+  return date.toLocaleString(); // You can customize this formatting if you like
+}
 
+// must match your backend payload exactly
 const currentPoll = ref({
   title: '',
   description: '',
   visibility: 'All Participants',
   password: '',
-  startDate: '',
-  startTime: '',
+  startDateTime: '',
   timePerQuestion: 30,
   anonymous: false,
-  questions: []
-});
+  questions: []          
+})
 
-const newQuestion = ref({
-  text: '',
-  type: '',
-  options: []
-});
+const newQuestion = ref({ text: '', type: '', options: [] })
+const newOption   = ref('')
 
-const newOption = ref('');
+function showError(msg) {
+  errorMsg.value = msg
+  setTimeout(() => (errorMsg.value = ''), 5000)
+}
 
-// Utility functions
-const showError = (message) => {
-  errorMessage.value = message;
-  errorSnackbar.value = true;
-};
+function showSuccess(msg) {
+  successMsg.value = msg
+  setTimeout(() => (successMsg.value = ''), 3000)
+}
 
-const showSuccess = (message) => {
-  successMessage.value = message;
-  successSnackbar.value = true;
-};
-
-// Load polls from database
-const loadPolls = async () => {
-  loading.value = true;
+async function loadPolls() {
+  loading.value = true
   try {
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    if (!storedUser?.email) {
-      throw new Error("User email not found in localStorage");
+    const userData = JSON.parse(localStorage.getItem('user'))
+    if (!userData?.email) {
+      throw new Error('User email not found')
     }
-    
-    const response = await pollService.getPollsByUser(storedUser.email);
-    polls.value = response.data; 
-  } catch (error) {
-    console.error('Error loading polls:', error);
-    showError('Failed to load polls. Please try again.');
+
+    // service returns raw array of polls
+    const data = await pollService.getPollsByUser(userData.email)
+    polls.value = Array.isArray(data) ? data : []
+  } catch (err) {
+    console.error('Failed to load polls:', err)
+    polls.value = []
+    showError('Failed to load polls.')
   } finally {
-    loading.value = false;
+    loading.value = false
   }
-};
+}
 
-// Dialog functions
-const openDialog = () => {
-  resetForm();
-  dialog.value = true;
-};
+function openDialog(poll = null, idx = -1) {
+  if (poll) {
+    editIndex.value = idx
+    // deep-clone so we don't mutate the list
+    currentPoll.value = JSON.parse(JSON.stringify(poll))
+  } else {
+    editIndex.value = -1
+    Object.assign(currentPoll.value, {
+      title: '',
+      description: '',
+      visibility: 'All Participants',
+      password: '',
+      startDateTime: '',
+      timePerQuestion: 30,
+      anonymous: false,
+      questions: []
+    })
+  }
+  dialog.value = true
+}
 
-const closeDialog = () => {
-  dialog.value = false;
-  resetForm();
-};
+async function savePoll() {
+  if (!currentPoll.value.title || !currentPoll.value.questions.length) {
+    return showError('Title and at least one question required.')
+  }
 
-// Save poll to database
-const savePoll = async () => {
-  saving.value = true;
+  saving.value = true
   try {
-    const startDateTime = currentPoll.value.startDate + ' ' + currentPoll.value.startTime;
-    const pollToSave = {
-      ...currentPoll.value,
-      startDateTime,
-      status: 'Active'
-      
-    };
-
     if (editIndex.value >= 0) {
-      
-      const pollId = polls.value[editIndex.value].id;
-      const updatedPoll = await pollService.updatePoll(pollId, pollToSave);
-      polls.value[editIndex.value] = updatedPoll;
-      showSuccess('Poll updated successfully!');
+      const id = polls.value[editIndex.value].id
+      await pollService.updatePoll(id, currentPoll.value)
+      showSuccess('Poll updated.')
     } else {
-      
-      const savedPoll = await pollService.addPoll(pollToSave);
-      polls.value.push(savedPoll);
-      showSuccess('Poll created successfully!');
+      await pollService.addPoll(currentPoll.value)
+      showSuccess('Poll created.')
     }
-    
-    closeDialog();
-  } catch (error) {
-    console.error('Error saving poll:', error);
-    showError(error.message || 'Failed to save poll. Please try again.');
+
+    await loadPolls()
+    dialog.value = false
+  } catch (err) {
+    console.error('Save poll error:', err)
+    showError(err.response?.data?.message || err.message || 'Save failed.')
   } finally {
-    saving.value = false;
+    saving.value = false
   }
-};
+}
 
-// Edit poll
-const editPoll = (poll, index) => {
-  editIndex.value = index;
-  currentPoll.value = JSON.parse(JSON.stringify(poll));
-  dialog.value = true;
-};
-
-// Delete poll
-const deletePoll = async (pollId, index) => {
+async function deletePoll(id) {
+  if (!confirm('Delete this poll?')) return
   try {
-    await pollService.deletePoll(pollId);
-    polls.value.splice(index, 1);
-    showSuccess('Poll deleted successfully!');
-  } catch (error) {
-    console.error('Error deleting poll:', error);
-    showError(error.message || 'Failed to delete poll. Please try again.');
+    await pollService.deletePoll(id)
+    showSuccess('Poll deleted.')
+    await loadPolls()
+  } catch (err) {
+    console.error('Delete poll error:', err)
+    showError('Delete failed.')
   }
-};
+}
 
-// Archive poll
-const archivePoll = async (pollId, index) => {
+async function archivePoll(id) {
+  if (!confirm('Archive this poll?')) return
   try {
-    const archivedPoll = await pollService.archivePoll(pollId);
-    polls.value[index] = archivedPoll; // Update with the response from backend
-    showSuccess('Poll archived successfully!');
-  } catch (error) {
-    console.error('Error archiving poll:', error);
-    showError(error.message || 'Failed to archive poll. Please try again.');
+    await pollService.archivePoll(id)
+    showSuccess('Poll archived.')
+    await loadPolls()
+  } catch (err) {
+    console.error('Archive poll error:', err)
+    showError('Archive failed.')
   }
-};
+}
 
-// Question management
-const addOption = () => {
+function addOption() {
   if (newOption.value.trim()) {
-    newQuestion.value.options.push(newOption.value.trim());
-    newOption.value = '';
+    newQuestion.value.options.push(newOption.value.trim())
+    newOption.value = ''
   }
-};
+}
 
-const removeOption = (i) => {
-  newQuestion.value.options.splice(i, 1);
-};
+function removeOption(i) {
+  newQuestion.value.options.splice(i, 1)
+}
 
-const addQuestion = () => {
+function addQuestion() {
+  if (!newQuestion.value.text || !newQuestion.value.type) {
+    return showError('Question text and type are required.')
+  }
   currentPoll.value.questions.push({
     text: newQuestion.value.text,
     type: newQuestion.value.type,
-    options: newQuestion.value.type === 'Multiple Choice' ? [...newQuestion.value.options] : []
-  });
-  newQuestion.value = { text: '', type: '', options: [] };
-  newOption.value = '';
-};
+    options: [...newQuestion.value.options]
+  })
+  newQuestion.value = { text: '', type: '', options: [] }
+}
 
-const removeQuestion = (i) => {
-  currentPoll.value.questions.splice(i, 1);
-};
+function removeQuestion(i) {
+  currentPoll.value.questions.splice(i, 1)
+}
 
-// Reset form
-const resetForm = () => {
-  currentPoll.value = {
-    title: '',
-    description: '',
-    visibility: 'All Participants',
-    password: '',
-    startDate: '',
-    startTime: '',
-    timePerQuestion: 30,
-    anonymous: false,
-    questions: []
-  };
-  newQuestion.value = { text: '', type: '', options: [] };
-  newOption.value = '';
-  editIndex.value = -1;
-};
+const activePolls = computed(() =>
+  Array.isArray(polls.value)
+    ? polls.value.filter(p => p.status !== 'Closed')
+    : []
+)
 
-// Utility functions
-const formatDateTime = (dt) => new Date(dt).toLocaleString();
+const archivedPolls = computed(() =>
+  Array.isArray(polls.value)
+    ? polls.value.filter(p => p.status === 'Closed')
+    : []
+)
 
-// Computed properties
-const activePolls = computed(() => polls.value.filter(p => p.status !== 'Closed'));
-const archivedPolls = computed(() => polls.value.filter(p => p.status === 'Closed'));
-
-// Initialize component
-onMounted(() => {
-  loadPolls();
-});
+onMounted(loadPolls)
 </script>
 
 
