@@ -285,6 +285,27 @@ async function archivePoll(id) {
   }
 }
 
+async function editPoll(poll, idx) {
+  editIndex.value = idx;  
+  currentPoll.value = { ...poll }; 
+  dialog.value = true;  
+}
+
+async function closeDialog() {
+  dialog.value = false; 
+  editIndex.value = -1; 
+  Object.assign(currentPoll.value, {
+    title: '',
+    description: '',
+    visibility: 'All Participants',
+    password: '',
+    startDateTime: '',
+    timePerQuestion: 30,
+    anonymous: false,
+    questions: []
+  });
+}
+
 
 function addOption() {
   if (newOption.value.trim()) {
@@ -292,6 +313,7 @@ function addOption() {
     newOption.value = ''
   }
 }
+
 function removeOption(i) {
   newQuestion.value.options.splice(i, 1)
 }
@@ -321,6 +343,7 @@ function formatDateTime(dateTime) {
   if (!dateTime) return "N/A";
   return new Date(dateTime).toLocaleString();
 }
+
 const activePolls   = computed(() => polls.value.filter(p => p.status !== 'Closed'))
 const archivedPolls = computed(() => polls.value.filter(p => p.status === 'Closed'))
 
