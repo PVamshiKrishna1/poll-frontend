@@ -28,18 +28,12 @@ export default {
     return apiClient.post("/login", user)
       .then(response => {
         console.log("Login response from backend:", response.data);
-
-        // The entire response.data is user + token inside it
         const fullUserData = response.data;
 
         if (!fullUserData || !fullUserData.token) {
           throw new Error("Invalid login response: Missing token");
         }
-
-        // Extract token
         const token = fullUserData.token;
-
-        // Remove token from user object to avoid confusion (optional)
         const { token: _token, ...userData } = fullUserData;
 
         return {
@@ -74,17 +68,11 @@ export default {
       headers: { Authorization: `Bearer ${token}` },
     });
 
-    const genreRes = await apiClient.get(`/userGenres/${storedUser.email}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
     return {
-      user: userRes.data,
-      genres: genreRes.data || [],
+      user: userRes.data
     };
   },
 
-  // Get polls created by a specific user (updated from getUserBooks)
   async getUserPolls(email) {
     const token = localStorage.getItem("authToken");
 
@@ -99,7 +87,7 @@ export default {
     });
   },
 
-  // Get polls for the currently logged-in user (updated from getMyBooks)
+
   async getMyPolls() {
     const storedUser = JSON.parse(localStorage.getItem("user"));
     const token = localStorage.getItem("authToken");

@@ -8,6 +8,11 @@ const routes = [
   { path: "/instructor", name: "instructorDashboard", component: () => import("/src/views/InstructorDashboard.vue") },
 
   { path: "/admin/dashboard", name: "adminDashboard", component: () => import("/src/views/AdminDashboard.vue") },
+
+  {
+    path: "/:catchAll(.*)",
+    redirect: { name: "home" }
+  }
 ];
 
 const router = createRouter({
@@ -27,21 +32,17 @@ router.beforeEach(async (to, from, next) => {
   } catch {
     localStorage.removeItem("user");
   }
-
-  // Redirect admin users immediately to dashboard
+  if ((!token || !user) && to.name !== "login") {
+    return next({ name: "login" });
+  }
   if (user?.isAdmin) {
-    if (to.name !== "adminDashboard") {
+    if (to.name !== "adminDashboard" && to.name !== "profile") {
       return next({ name: "adminDashboard" });
     }
-    return next();
-  }
-
-  // Redirect non-authenticated users to login
-  if (!token && to.name !== "login") {
-    return next({ name: "login" });
   }
 
   next();
 });
+
 
 export default router;

@@ -87,5 +87,20 @@ export default {
                 console.error("Error archiving poll:", error.response?.data?.message || error.message);
                 throw error;
             });
+    },
+
+    getPollResults(pollId) {
+        const token = localStorage.getItem("authToken");
+        if (!token) throw new Error("No authentication token found.");
+        return apiClient
+            .get(`/polls/${pollId}/results`, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error fetching poll results:", error.response?.data?.message || error.message);
+                throw error;
+            });
     }
+
 };
