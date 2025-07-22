@@ -451,7 +451,7 @@ async function fetchResults() {
 function startAutoRefresh() {
   fetchResults(true)
   stopAutoRefresh()
-  refreshInterval.value = setInterval(() => fetchResults(false), 9000)
+  refreshInterval.value = setInterval(() => fetchResults(false), 1000)
 }
 
 

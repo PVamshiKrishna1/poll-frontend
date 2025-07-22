@@ -2,6 +2,7 @@
   <v-container>
     <h2 class="welcome">Welcome, {{ firstName }}</h2>
 
+    <!-- Active Polls Section -->
     <div class="poll-section">
       <h3>Available Polls</h3>
 
@@ -30,14 +31,41 @@
             <v-card-actions>
               <v-btn v-if="poll.status !== 'Finished'" color="primary" @click="openPoll(poll)">Take Poll</v-btn>
               <v-btn v-if="poll.status === 'Finished'" color="red" @click="retakePoll(poll)">Re-take Poll</v-btn>
-
             </v-card-actions>
           </v-card>
         </v-col>
       </v-row>
     </div>
 
-    <!-- Fullscreen Poll Modal -->
+    <!-- Upcoming Polls Section -->
+    <div class="poll-section">
+      <h3>Upcoming Polls</h3>
+
+      <v-row v-if="upcomingPolls.length > 0">
+        <v-col v-for="poll in upcomingPolls" :key="poll.id" cols="12" md="6">
+          <v-card class="poll-card upcoming">
+            <v-card-title>{{ poll.title }}</v-card-title>
+            <v-card-text>
+              <p>{{ poll.description }}</p>
+              <p><strong>Starts At:</strong> {{ formatTime(poll.startDateTime) }}</p>
+              <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
+              <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
+              <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
+            </v-card-text>
+            <v-card-actions>
+              <v-btn disabled color="grey">Poll Not Started</v-btn>
+            </v-card-actions>
+          </v-card>
+        </v-col>
+      </v-row>
+
+      <div v-else class="center">
+        <v-icon size="64" color="grey">mdi-clock-time-four-outline</v-icon>
+        <p>No upcoming polls</p>
+      </div>
+    </div>
+
+    <!-- Poll Dialog Modal -->
     <v-dialog v-model="pollDialog" fullscreen scrollable transition="dialog-bottom-transition">
       <v-card>
         <v-card-title class="d-flex justify-space-between align-center">
@@ -109,7 +137,6 @@
   </v-container>
 </template>
 
-
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import homeService from '../services/HomeService'
@@ -147,8 +174,21 @@ onMounted(async () => {
   }
 })
 
+const now = () => new Date()
+
 const activePolls = computed(() =>
-  polls.value.filter(p => p.status !== 'Closed' && p.visibility === 'All Participants')
+  polls.value.filter(p =>
+    p.status !== 'Closed' &&
+    p.visibility === 'All Participants' &&
+    new Date(p.startDateTime) <= now()
+  )
+)
+
+const upcomingPolls = computed(() =>
+  polls.value.filter(p =>
+    p.visibility === 'All Participants' &&
+    new Date(p.startDateTime) > now()
+  )
 )
 
 const currentQuestion = computed(() =>
@@ -176,6 +216,12 @@ function getOptionValue(option) {
 }
 
 function openPoll(poll) {
+  const startTime = new Date(poll.startDateTime)
+  if (startTime > now()) {
+    alert(`This poll starts at ${formatTime(poll.startDateTime)}.`)
+    return
+  }
+
   selectedPoll.value = poll
   pollDialog.value = true
   passwordVerified.value = !poll.password
@@ -259,105 +305,101 @@ function prevQuestion() {
 }
 
 function submitPoll() {
-    const user = homeService.getUserInfo();
-    if (!selectedPoll.value.anonymous && !homeService.isAuthenticated()) {
-        alert("Authentication required for this poll. Please log in.");
-        return;
-    }
-    try {
-        const responses = answers.value.map((answer, index) => {
-            const question = questions.value[index];
-          
-            let optionId;
-            
-            if (question.type === 'Multiple Choice') {
-                if (typeof answer === 'number') {
-                    optionId = answer;
-                } else {
-                    const selectedOption = question.options.find(opt => 
-                        opt.text === answer || opt.id === answer
-                    );
-                    optionId = selectedOption ? selectedOption.id : null;
-                }
-            } else if (question.type === 'True/False') {
-                const selectedOption = question.options.find(opt => opt.text === answer);
-                optionId = selectedOption ? selectedOption.id : null;
-            } else {
-                const selectedOption = question.options.find(opt => 
-                    opt.text === answer || opt.id === answer
-                );
-                optionId = selectedOption ? selectedOption.id : null;
-            }
-            
-            if (!optionId) {
-                throw new Error(`Invalid answer "${answer}" for question "${question.text}"`);
-            }
-            
-            return {
-                questionId: question.id,
-                optionId: optionId
-            };
-        });
+  const user = homeService.getUserInfo()
+  if (!selectedPoll.value.anonymous && !homeService.isAuthenticated()) {
+    alert('Authentication required for this poll. Please log in.')
+    return
+  }
 
-        const pollData = { responses };
-        
-        console.log("Submitting poll data:", pollData);
-        
-        homeService.submitPollResponse(selectedPoll.value.id, pollData)
-            .then(() => {
-                console.log("Poll submitted successfully.");
-                
-                // Mark poll as finished
-                selectedPoll.value.status = 'Finished';
-                
-                closePoll();
-            })
-            .catch((error) => {
-                console.error("Error submitting poll:", error);
-                
-                // More specific error handling
-                if (error.response?.status === 401) {
-                    alert("Authentication required. Please log in and try again.");
-                } else if (error.response?.status === 403) {
-                    alert("Access denied. Poll may be closed or not started yet.");
-                } else {
-                    alert("Error submitting poll. Please try again.");
-                }
-            });
-            
-    } catch (error) {
-        console.error("Error preparing poll data:", error);
-        alert("Error preparing poll data: " + error.message);
-    }
+  try {
+    const responses = answers.value.map((answer, index) => {
+      const question = questions.value[index]
+
+      let optionId
+
+      if (question.type === 'Multiple Choice') {
+        if (typeof answer === 'number') {
+          optionId = answer
+        } else {
+          const selectedOption = question.options.find(opt => 
+            opt.text === answer || opt.id === answer
+          )
+          optionId = selectedOption ? selectedOption.id : null
+        }
+      } else if (question.type === 'True/False') {
+        const selectedOption = question.options.find(opt => opt.text === answer)
+        optionId = selectedOption ? selectedOption.id : null
+      } else {
+        const selectedOption = question.options.find(opt => 
+          opt.text === answer || opt.id === answer
+        )
+        optionId = selectedOption ? selectedOption.id : null
+      }
+
+      if (!optionId) {
+        throw new Error(`Invalid answer "${answer}" for question "${question.text}"`)
+      }
+
+      return {
+        questionId: question.id,
+        optionId: optionId
+      }
+    })
+
+    const pollData = { responses }
+
+    homeService.submitPollResponse(selectedPoll.value.id, pollData)
+      .then(() => {
+        selectedPoll.value.status = 'Finished'
+        closePoll()
+      })
+      .catch((error) => {
+        alert('Error submitting poll. Please try again.')
+      })
+
+  } catch (error) {
+    alert('Error preparing poll data: ' + error.message)
+  }
 }
 
 function retakePoll(poll) {
-    poll.status = 'Active'; // Reset status to 'Active'
-    openPoll(poll); // Let the user retake the poll
+  poll.status = 'Active' 
+  openPoll(poll) 
 }
-
 </script>
 
-
 <style scoped>
+/* Overall container style */
 .welcome {
-  font-size: 1.6rem;
+  font-size: 1.4rem;
   text-align: center;
   margin: 2rem 0;
   color: #0077c8;
 }
 
 .poll-section {
-  margin: 2rem 0;
+  margin: 1.5rem 0;
+  padding: 1rem;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 102, 255, 0.1);
 }
 
+/* Poll Cards */
 .poll-card {
   margin-bottom: 1rem;
-  transition: 0.2s ease-in-out;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 0.5rem;
+  transition: 0.3s ease;
+  background-color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 177, 247, 0.1);
+  width: 100%;
 }
 
-.poll-card:hover {
-  transform: scale(1.01);
+.poll-card-title {
+  font-weight: bold;
+  color: #0077c8;
 }
 
 .center {
@@ -365,8 +407,67 @@ function retakePoll(poll) {
   padding: 2rem 0;
 }
 
+/* Button Styles */
+.poll-btn {
+  border-radius: 8px;
+  font-weight: bold;
+  padding: 0.8rem 1.5rem;
+  transition: background-color 0.3s;
+}
+
+.poll-btn:hover {
+  background-color: #1a9b00;
+}
+
+.poll-btn:disabled {
+  background-color: #c7c7c7;
+  cursor: not-allowed;
+}
+
+
+.poll-card.upcoming {
+  background-color: #ffffff;
+  border: 1px solid #000;
+}
+
+/* Timer bar styles */
+.timer-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+}
+
+.timer-bar v-icon {
+  margin-right: 0.5rem;
+}
+
 .question-text {
   margin-bottom: 1rem;
   font-size: 1.2rem;
 }
+
+.center p {
+  color: #0077c8;
+  font-size: 1.2rem;
+  margin-top: 1rem;
+}
+
+h3 {
+  color: #0077c8;
+  font-weight: 600;
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.v-card-text p {
+  margin-bottom: 0.5rem;
+}
+
+.v-card-actions {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 1rem;
+}
+
 </style>
