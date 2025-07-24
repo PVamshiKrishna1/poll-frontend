@@ -23,6 +23,17 @@ export default {
       });
   },
 
+  async validateInstructorCode(code, role) {
+    try {
+      return apiClient.post("/validate-instructor-code", {
+        instructorCode: code,
+        role: role
+      });
+    } catch (error) {
+      console.error("Error validating instructor code:", error.response?.data?.message || error.message);
+      throw error;
+    }
+  },
   //login user (returns a session token upon success)
   loginUser(user) {
     return apiClient.post("/login", user)

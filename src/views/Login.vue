@@ -251,10 +251,8 @@ async function createAccount() {
     return;
   }
 
-  const code = user.value.instructorCode?.toUpperCase();
-
   // Validation for Admin/Instructor codes
-  if ((user.value.role === "Instructor" || user.value.role === "Admin") && !code) {
+  if ((user.value.role === "Instructor" || user.value.role === "Admin") && !user.value.instructorCode) {
     snackbar.value = {
       value: true,
       color: "error",
@@ -263,31 +261,6 @@ async function createAccount() {
     return;
   }
 
-  const roleCodeMapping = {
-    Admin: "OC-ADMIN",
-    Instructor: "OC-FACULTY",
-  };
-
-  // Role-specific code validation
-  if (user.value.role === "Admin" && code.includes(roleCodeMapping.Instructor)) {
-    snackbar.value = {
-      value: true,
-      color: "error",
-      text: "Use only Admin access code, not Faculty code.",
-    };
-    return;
-  }
-
-  if (user.value.role === "Instructor" && code.includes(roleCodeMapping.Admin)) {
-    snackbar.value = {
-      value: true,
-      color: "error",
-      text: "Use only Instructor access code, not Admin code.",
-    };
-    return;
-  }
-
-  // Proceed with sending the data to backend if validation passed
   try {
     await UserServices.addUser(user.value);
 
