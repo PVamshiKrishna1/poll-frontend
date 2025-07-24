@@ -1,0 +1,37 @@
+name: AWS DEPLOY TO STAGING User Sighup
+
+on:
+  push:
+    branches:
+      - dev  # This will trigger the deployment on push to the dev branch
+
+jobs:
+  aws-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+        with:
+          ref: dev  # Ensure the deployment is triggered from the dev branch
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: 18  # Use Node.js version 16 or modify as needed
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build the project
+        run: npm run build
+
+      - name: Deploy to Server
+        uses: easingthemes/ssh-deploy@v2.1.1
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_KEY }} 
+          ARGS: "-rltgoDzvO --delete"
+          SOURCE: "dist/" 
+          REMOTE_HOST: "ec2-18-217-117-153.us-east-2.compute.amazonaws.com" 
+          REMOTE_USER: ubuntu  # The user for your EC2 instance (Ubuntu default)
+          TARGET: "/var/www/html/book-frontend"  
