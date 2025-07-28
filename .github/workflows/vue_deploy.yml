@@ -28,10 +28,9 @@ jobs:
 
       - name: Deploy to Server
         uses: easingthemes/ssh-deploy@v2.1.1
-        with:
+        env:
           SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_KEY }}
-          ARGS: "-rltgoDzvO --delete"
-          SOURCE: "dist/"
           REMOTE_HOST: "ec2-3-144-248-60.us-east-2.compute.amazonaws.com"
           REMOTE_USER: ubuntu
+          SOURCE: "dist/"
           TARGET: "/var/www/html/poll-frontend"
