@@ -214,7 +214,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import homeService from '../services/HomeService'
+import homeService from '../services/homeService'
 
 const firstName = ref('Guest')
 const polls = ref([])
