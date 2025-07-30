@@ -12,6 +12,36 @@ export default {
             });
     },
 
+    // Get ALL polls (not filtered) - needed for class-based filtering
+    getAllPolls() {
+        return apiClient
+            .get("/polls")
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error fetching all polls:", error.response?.data?.message || error.message);
+                throw error;
+            });
+    },
+
+    // NEW: Get classes that the current user (student) belongs to
+    getUserClasses() {
+        const token = localStorage.getItem("authToken");
+        if (!token) {
+            console.warn("No auth token found");
+            return Promise.resolve([]);
+        }
+
+        return apiClient
+            .get("/classes/user-classes", {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error fetching user classes:", error.response?.data?.message || error.message);
+                throw error;
+            });
+    },
+
     // Get a specific poll by ID
     getPollById(pollId) {
         return apiClient

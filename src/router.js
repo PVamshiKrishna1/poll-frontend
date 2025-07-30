@@ -6,9 +6,8 @@ const routes = [
   { path: "/home", name: "home", component: () => import("/src/views/Home.vue") },
   { path: "/profile", name: "profile", component: () => import("/src/views/Profile.vue") },
   { path: "/instructor", name: "instructorDashboard", component: () => import("/src/views/InstructorDashboard.vue") },
-
+  { path: "/class-management", name: "classManagement", component: () => import("/src/views/ClassManagement.vue") },
   { path: "/admin/dashboard", name: "adminDashboard", component: () => import("/src/views/AdminDashboard.vue") },
-
   {
     path: "/:catchAll(.*)",
     redirect: { name: "home" }
@@ -32,9 +31,11 @@ router.beforeEach(async (to, from, next) => {
   } catch {
     localStorage.removeItem("user");
   }
+
   if ((!token || !user) && to.name !== "login") {
     return next({ name: "login" });
   }
+
   if (user?.isAdmin) {
     if (to.name !== "adminDashboard" && to.name !== "profile") {
       return next({ name: "adminDashboard" });
@@ -43,6 +44,5 @@ router.beforeEach(async (to, from, next) => {
 
   next();
 });
-
 
 export default router;

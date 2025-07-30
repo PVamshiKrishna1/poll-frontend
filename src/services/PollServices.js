@@ -25,6 +25,22 @@ export default {
             });
     },
 
+    async getUserClasses() {
+        const user = JSON.parse(localStorage.getItem("user"));
+        if (!user?.email) throw new Error("User information not available.");
+
+        const token = localStorage.getItem("authToken");
+        if (!token) throw new Error("No authentication token found.");
+
+        return apiClient
+            .get(`/classes/members/${user.email}`, { headers: { Authorization: `Bearer ${token}` } })
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error fetching user classes:", error.response?.data?.message || error.message);
+                throw error;
+            });
+    },
+
     async addPoll(pollData) {
         const storedUser = JSON.parse(localStorage.getItem("user"));
         const token = localStorage.getItem("authToken");
@@ -101,6 +117,39 @@ export default {
                 console.error("Error fetching poll results:", error.response?.data?.message || error.message);
                 throw error;
             });
-    }
+    },
 
+    generatePollWithAI(message) {
+        const token = localStorage.getItem("authToken");
+        if (!token) throw new Error("No authentication token found.");
+        return apiClient
+            .post("/ai/generate-poll", { message }, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => res.data)
+            .catch(error => {
+                console.error("Error generating poll with AI:", error.response?.data?.message || error.message);
+                throw error;
+            });
+    },
+
+    async getStudentPolls() {
+        try {
+            const [polls, userClasses] = await Promise.all([this.getAllPolls(), this.getUserClasses()]);
+
+            return polls.filter(poll => {
+                const pollIsVisibleToClassMembers = userClasses.some(classInfo =>
+                    classInfo.id === poll.classId
+                );
+
+                return (
+                    poll.status !== 'Closed' &&
+                    (poll.visibility === 'All Participants' || pollIsVisibleToClassMembers)
+                );
+            });
+        } catch (error) {
+            console.error("Error filtering student polls:", error);
+            throw error;
+        }
+    },
 };

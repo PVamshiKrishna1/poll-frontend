@@ -2,70 +2,145 @@
   <v-container>
     <h2 class="welcome">Welcome, {{ firstName }}</h2>
 
-    <!-- Active Polls Section -->
-    <div class="poll-section">
-      <h3>Available Polls</h3>
+    <!-- Class Selection View -->
+    <div v-if="!selectedClass" class="classes-section">
+      <h3>Your Classes</h3>
 
-      <div v-if="loading" class="center">
+      <div v-if="loadingClasses" class="center">
         <v-progress-circular indeterminate color="primary" />
-        <p>Loading polls...</p>
+        <p>Loading your classes...</p>
       </div>
 
-      <div v-else-if="activePolls.length === 0" class="center">
-        <v-icon size="64" color="grey">mdi-poll</v-icon>
-        <p>No polls right now</p>
+      <div v-else-if="userClasses.length === 0" class="center">
+        <v-icon size="64" color="grey">mdi-school</v-icon>
+        <p>You are not enrolled in any classes yet</p>
       </div>
 
       <v-row v-else>
-        <v-col v-for="poll in activePolls" :key="poll.id" cols="12" md="6">
-          <v-card class="poll-card">
-            <v-card-title>{{ poll.title }}</v-card-title>
+        <v-col v-for="classItem in userClasses" :key="classItem.id" cols="12" md="6">
+          <v-card class="class-card" hover @click="selectClass(classItem)">
+            <v-card-title class="d-flex align-center">
+              <v-icon class="mr-3" color="primary">mdi-school</v-icon>
+              {{ classItem.name }}
+            </v-card-title>
             <v-card-text>
-              <p>{{ poll.description }}</p>
-              <p><strong>Start:</strong> {{ formatTime(poll.startDateTime) }}</p>
-              <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
-              <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
-              <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
-              <p v-if="poll.status === 'Finished'">Poll Completed!</p>
+              <p><strong>Instructor:</strong> {{ classItem.instructorName || 'N/A' }}</p>
+              <p><strong>Active Polls:</strong> {{ getActivePollsCount(classItem.name) }}</p>
+              <p><strong>Upcoming Polls:</strong> {{ getUpcomingPollsCount(classItem.name) }}</p>
             </v-card-text>
             <v-card-actions>
-              <v-btn v-if="poll.status !== 'Finished'" color="primary" @click="openPoll(poll)">Take Poll</v-btn>
-              <v-btn v-if="poll.status === 'Finished'" color="red" @click="retakePoll(poll)">Re-take Poll</v-btn>
-            </v-card-actions>
-          </v-card>
-        </v-col>
-      </v-row>
-    </div>
-
-    <!-- Upcoming Polls Section -->
-    <div class="poll-section">
-      <h3>Upcoming Polls</h3>
-
-      <v-row v-if="upcomingPolls.length > 0">
-        <v-col v-for="poll in upcomingPolls" :key="poll.id" cols="12" md="6">
-          <v-card class="poll-card upcoming">
-            <v-card-title>{{ poll.title }}</v-card-title>
-            <v-card-text>
-              <p>{{ poll.description }}</p>
-              <p><strong>Starts At:</strong> {{ formatTime(poll.startDateTime) }}</p>
-              <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
-              <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
-              <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
-            </v-card-text>
-            <v-card-actions>
-              <v-btn disabled color="grey">Poll Not Started</v-btn>
+              <v-btn color="primary" @click.stop="selectClass(classItem)">
+                View Polls
+                <v-icon right>mdi-arrow-right</v-icon>
+              </v-btn>
             </v-card-actions>
           </v-card>
         </v-col>
       </v-row>
 
-      <div v-else class="center">
-        <v-icon size="64" color="grey">mdi-clock-time-four-outline</v-icon>
-        <p>No upcoming polls</p>
+      <!-- Global "All Participants" Polls Section -->
+      <div v-if="globalPolls.length > 0" class="poll-section mt-8">
+        <h3>General Polls</h3>
+        <v-row>
+          <v-col v-for="poll in globalPolls" :key="poll.id" cols="12" md="6">
+            <v-card class="poll-card">
+              <v-card-title>{{ poll.title }}</v-card-title>
+              <v-card-text>
+                <p>{{ poll.description }}</p>
+                <p><strong>Start:</strong> {{ formatTime(poll.startDateTime) }}</p>
+                <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
+                <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
+                <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
+                <p v-if="poll.status === 'Finished'">Poll Completed!</p>
+              </v-card-text>
+              <v-card-actions>
+                <v-btn v-if="poll.status !== 'Finished'" color="primary" @click="openPoll(poll)">Take Poll</v-btn>
+                <v-btn v-if="poll.status === 'Finished'" color="red" @click="retakePoll(poll)">Re-take Poll</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-col>
+        </v-row>
       </div>
     </div>
 
-    <!-- Poll Dialog Modal -->
+    <!-- Class Polls View -->
+    <div v-else class="class-polls-section">
+      <!-- Header with back button -->
+      <div class="d-flex align-center mb-4">
+        <v-btn icon @click="goBackToClasses" class="mr-3">
+          <v-icon>mdi-arrow-left</v-icon>
+        </v-btn>
+        <div>
+          <h2>{{ selectedClass.name }}</h2>
+          <p class="text-body-2 grey--text mb-0">Instructor: {{ selectedClass.instructorName || 'N/A' }}</p>
+        </div>
+      </div>
+
+      <!-- Active Polls Section -->
+      <div class="poll-section">
+        <h3>Available Polls</h3>
+
+        <div v-if="loading" class="center">
+          <v-progress-circular indeterminate color="primary" />
+          <p>Loading polls...</p>
+        </div>
+
+        <div v-else-if="classActivePolls.length === 0" class="center">
+          <v-icon size="64" color="grey">mdi-poll</v-icon>
+          <p>No active polls in this class right now</p>
+        </div>
+
+        <v-row v-else>
+          <v-col v-for="poll in classActivePolls" :key="poll.id" cols="12" md="6">
+            <v-card class="poll-card">
+              <v-card-title>{{ poll.title }}</v-card-title>
+              <v-card-text>
+                <p>{{ poll.description }}</p>
+                <p><strong>Start:</strong> {{ formatTime(poll.startDateTime) }}</p>
+                <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
+                <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
+                <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
+                <p v-if="poll.status === 'Finished'">Poll Completed!</p>
+              </v-card-text>
+              <v-card-actions>
+                <v-btn v-if="poll.status !== 'Finished'" color="primary" @click="openPoll(poll)">Take Poll</v-btn>
+                <v-btn v-if="poll.status === 'Finished'" color="red" @click="retakePoll(poll)">Re-take Poll</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-col>
+        </v-row>
+      </div>
+
+      <!-- Upcoming Polls Section -->
+      <div class="poll-section">
+        <h3>Upcoming Polls</h3>
+
+        <v-row v-if="classUpcomingPolls.length > 0">
+          <v-col v-for="poll in classUpcomingPolls" :key="poll.id" cols="12" md="6">
+            <v-card class="poll-card upcoming">
+              <v-card-title>{{ poll.title }}</v-card-title>
+              <v-card-text>
+                <p>{{ poll.description }}</p>
+                <p><strong>Starts At:</strong> {{ formatTime(poll.startDateTime) }}</p>
+                <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
+                <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
+                <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
+              </v-card-text>
+              <v-card-actions>
+                <v-btn disabled color="grey">Poll Not Started</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-col>
+        </v-row>
+
+        <div v-else class="center">
+          <v-icon size="64" color="grey">mdi-clock-time-four-outline</v-icon>
+          <p>No upcoming polls in this class</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Poll Dialog Modal (unchanged) -->
     <v-dialog v-model="pollDialog" fullscreen scrollable transition="dialog-bottom-transition">
       <v-card>
         <v-card-title class="d-flex justify-space-between align-center">
@@ -139,12 +214,16 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import homeService from '../services/homeService'
+import homeService from '../services/HomeService'
 
 const firstName = ref('Guest')
 const polls = ref([])
+const userClasses = ref([])
+const selectedClass = ref(null)
 const loading = ref(true)
+const loadingClasses = ref(true)
 
+// Poll dialog variables (unchanged)
 const pollDialog = ref(false)
 const selectedPoll = ref(null)
 const enteredPassword = ref('')
@@ -155,7 +234,6 @@ const currentQuestionIndex = ref(0)
 const questions = ref([])
 const answers = ref([])
 const currentAnswer = ref('')
-
 const timeRemaining = ref(0)
 const timerInterval = ref(null)
 
@@ -164,19 +242,40 @@ onMounted(async () => {
   if (user?.firstName) firstName.value = user.firstName
   else if (user?.email) firstName.value = user.email.split('@')[0]
 
+  await loadUserClasses()
+  await loadAllPolls()
+})
+
+async function loadUserClasses() {
+  loadingClasses.value = true
   try {
-    const allPolls = await homeService.getStudentPolls()
+    const classes = await homeService.getUserClasses()
+    userClasses.value = Array.isArray(classes) ? classes : []
+  } catch (error) {
+    console.error('Error loading user classes:', error)
+    userClasses.value = []
+  } finally {
+    loadingClasses.value = false
+  }
+}
+
+async function loadAllPolls() {
+  loading.value = true
+  try {
+    const allPolls = await homeService.getAllPolls()
     polls.value = Array.isArray(allPolls) ? allPolls : []
-  } catch {
+  } catch (error) {
+    console.error('Error loading polls:', error)
     polls.value = []
   } finally {
     loading.value = false
   }
-})
+}
 
 const now = () => new Date()
 
-const activePolls = computed(() =>
+// Global polls (All Participants)
+const globalPolls = computed(() =>
   polls.value.filter(p =>
     p.status !== 'Closed' &&
     p.visibility === 'All Participants' &&
@@ -184,16 +283,51 @@ const activePolls = computed(() =>
   )
 )
 
-const upcomingPolls = computed(() =>
-  polls.value.filter(p =>
-    p.visibility === 'All Participants' &&
+// Class-specific active polls
+const classActivePolls = computed(() => {
+  if (!selectedClass.value) return []
+  return polls.value.filter(p =>
+    p.status !== 'Closed' &&
+    p.visibility === selectedClass.value.name &&
+    new Date(p.startDateTime) <= now()
+  )
+})
+
+// Class-specific upcoming polls
+const classUpcomingPolls = computed(() => {
+  if (!selectedClass.value) return []
+  return polls.value.filter(p =>
+    p.visibility === selectedClass.value.name &&
     new Date(p.startDateTime) > now()
   )
-)
+})
 
 const currentQuestion = computed(() =>
   questions.value[currentQuestionIndex.value] || {}
 )
+
+function getActivePollsCount(className) {
+  return polls.value.filter(p =>
+    p.status !== 'Closed' &&
+    p.visibility === className &&
+    new Date(p.startDateTime) <= now()
+  ).length
+}
+
+function getUpcomingPollsCount(className) {
+  return polls.value.filter(p =>
+    p.visibility === className &&
+    new Date(p.startDateTime) > now()
+  ).length
+}
+
+function selectClass(classItem) {
+  selectedClass.value = classItem
+}
+
+function goBackToClasses() {
+  selectedClass.value = null
+}
 
 function formatTime(dt) {
   return dt ? new Date(dt).toLocaleString() : 'N/A'
@@ -369,105 +503,44 @@ function retakePoll(poll) {
 </script>
 
 <style scoped>
-/* Overall container style */
-.welcome {
-  font-size: 1.4rem;
-  text-align: center;
-  margin: 2rem 0;
-  color: #0077c8;
+.class-card {
+  cursor: pointer;
+  transition: transform 0.2s;
 }
 
-.poll-section {
-  margin: 1.5rem 0;
-  padding: 1rem;
-  background-color: #f9f9f9;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 102, 255, 0.1);
-}
-
-/* Poll Cards */
-.poll-card {
-  margin-bottom: 1rem;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  padding: 0.5rem;
-  transition: 0.3s ease;
-  background-color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 177, 247, 0.1);
-  width: 100%;
-}
-
-.poll-card-title {
-  font-weight: bold;
-  color: #0077c8;
+.class-card:hover {
+  transform: translateY(-2px);
 }
 
 .center {
-  text-align: center;
-  padding: 2rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
 }
 
-/* Button Styles */
-.poll-btn {
-  border-radius: 8px;
-  font-weight: bold;
-  padding: 0.8rem 1.5rem;
-  transition: background-color 0.3s;
+.poll-section {
+  margin-bottom: 2rem;
 }
 
-.poll-btn:hover {
-  background-color: #1a9b00;
+.poll-card {
+  margin-bottom: 1rem;
 }
 
-.poll-btn:disabled {
-  background-color: #c7c7c7;
-  cursor: not-allowed;
+.upcoming {
+  opacity: 0.7;
 }
 
-
-.poll-card.upcoming {
-  background-color: #ffffff;
-  border: 1px solid #000;
-}
-
-/* Timer bar styles */
 .timer-bar {
   display: flex;
   align-items: center;
   margin-bottom: 1rem;
-  font-size: 1.2rem;
-}
-
-.timer-bar v-icon {
-  margin-right: 0.5rem;
+  font-weight: bold;
 }
 
 .question-text {
-  margin-bottom: 1rem;
-  font-size: 1.2rem;
+  font-size: 1.1em;
+  margin: 1rem 0;
 }
-
-.center p {
-  color: #0077c8;
-  font-size: 1.2rem;
-  margin-top: 1rem;
-}
-
-h3 {
-  color: #0077c8;
-  font-weight: 600;
-  font-size: 1.5rem;
-  margin-bottom: 1rem;
-}
-
-.v-card-text p {
-  margin-bottom: 0.5rem;
-}
-
-.v-card-actions {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 1rem;
-}
-
 </style>
