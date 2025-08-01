@@ -50,7 +50,85 @@ export default {
             });
     },
 
-    // Updated submitPollResponse with Socket.IO integration
+    // STUDENT FUNCTIONS - Socket Only for Real-time Experience
+    async submitQuestionAnswer(pollId, questionIndex, answer, userInfo) {
+        console.log(`[homeService] Submitting answer for poll ${pollId}, question ${questionIndex}:`, answer);
+
+        // Only use socket for students - real-time submission
+        socketService.connect();
+        socketService.submitStudentAnswer(pollId, questionIndex, answer);
+
+        console.log(`[homeService] Answer sent via socket for poll ${pollId}`);
+        return Promise.resolve({ success: true });
+    },
+
+    async markPollAsCompleted(pollId) {
+        console.log(`[homeService] Marking poll ${pollId} as completed`);
+
+        const userInfo = this.getUserInfo();
+
+        // Emit completion event via socket for students
+        socketService.emit('poll_completed', {
+            pollId,
+            userInfo: {
+                name: userInfo?.firstName || userInfo?.name || 'Anonymous',
+                email: userInfo?.email,
+                id: userInfo?.id
+            },
+            timestamp: new Date().toISOString()
+        });
+
+        console.log(`[homeService] Poll ${pollId} completion sent via socket`);
+        return Promise.resolve({ success: true });
+    },
+
+    // INSTRUCTOR FUNCTIONS - HTTP API for Persistent Data Access
+    getPollResults(pollId) {
+        const token = localStorage.getItem("authToken");
+        if (!token) {
+            console.warn("No auth token found for fetching results");
+            return Promise.reject(new Error("Authentication required"));
+        }
+
+        console.log(`[homeService] Fetching results for poll ${pollId}`);
+        return apiClient
+            .get(`/polls/${pollId}/results`, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => {
+                console.log(`[homeService] Poll results fetched successfully for poll ${pollId}`);
+                return res.data;
+            })
+            .catch(error => {
+                console.error("Error fetching poll results:", error.response?.data?.message || error.message);
+                throw error;
+            });
+    },
+
+    getPollScores(pollId) {
+        const token = localStorage.getItem("authToken");
+        if (!token) {
+            console.warn("No auth token found for fetching scores");
+            return Promise.reject(new Error("Authentication required"));
+        }
+
+        console.log(`[homeService] Fetching scores for poll ${pollId}`);
+        return apiClient
+            .get(`/polls/${pollId}/scores`, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => {
+                console.log(`[homeService] Poll scores fetched successfully for poll ${pollId}`);
+                return res.data;
+            })
+            .catch(error => {
+                console.error("Error fetching poll scores:", error.response?.data?.message || error.message);
+                // If scores endpoint doesn't exist, try to get results and calculate client-side
+                return this.getPollResults(pollId);
+            });
+    },
+
+    // LEGACY FUNCTION - Keep for backward compatibility but use HTTP API
     async submitPollResponse(pollId, responses) {
         const token = localStorage.getItem("authToken");
 
@@ -63,12 +141,11 @@ export default {
         }
 
         try {
-            // Submit to database via API
             const result = await apiClient
                 .post(`/polls/${pollId}/responses`, responses, { headers })
                 .then((res) => res.data);
 
-            // Emit to Socket.IO for real-time updates
+            // Also emit via socket for real-time updates
             socketService.connect();
             socketService.emit('poll_response_submitted', {
                 pollId,
@@ -84,16 +161,28 @@ export default {
         }
     },
 
-    // Updated: Submit individual answer with real-time update
-    async submitIndividualAnswer(pollId, questionIndex, answer) {
-        // Emit immediately to Socket.IO for real-time updates
+    // SOCKET CONNECTION MANAGEMENT
+    initializeSocketConnection(pollId) {
+        console.log(`[homeService] Initializing socket connection for poll ${pollId}`);
         socketService.connect();
-        socketService.submitStudentAnswer(pollId, questionIndex, answer);
 
-        // You might want to also save to database immediately or batch them
-        // This depends on your backend implementation
+        const userInfo = this.getUserInfo();
+        socketService.joinPollParticipation(pollId, {
+            name: userInfo?.firstName || userInfo?.name || 'Anonymous',
+            email: userInfo?.email,
+            id: userInfo?.id
+        });
     },
 
+    disconnectSocket(pollId = null) {
+        console.log(`[homeService] Disconnecting socket${pollId ? ` for poll ${pollId}` : ''}`);
+        if (pollId) {
+            socketService.leavePollParticipation(pollId);
+        }
+        socketService.disconnect();
+    },
+
+    // UTILITY FUNCTIONS
     getUserInfo() {
         const storedUser = localStorage.getItem("user");
         return storedUser ? JSON.parse(storedUser) : null;

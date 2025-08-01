@@ -313,70 +313,40 @@
             </div>
 
             <v-card class="mb-4" elevation="2">
-              <v-card-text>
-                <h3 class="mb-3">{{ getQuestionText(currentQuestion) }}</h3>
+  <v-card-text>
+    <h3 class="mb-3">{{ getQuestionText(currentQuestion) }}</h3>
 
-                <!-- Multiple Choice -->
-                <v-radio-group 
-                  v-if="currentQuestion.options && currentQuestion.type !== 'Open-ended'" 
-                  v-model="currentAnswer"
-                  @change="handleAnswerChange"
+    <!-- Only Multiple Choice and True/False -->
+    <v-radio-group 
+      v-model="currentAnswer"
+      @change="handleAnswerChange"
+    >
+      <v-radio
+        v-for="(option, index) in currentQuestion.options"
+        :key="index"
+        :value="getOptionValue(option)"
+        :label="getOptionLabel(option)"
+        class="mb-2"
+      />
+    </v-radio-group>
+  </v-card-text>
+</v-card>
+
+            <v-card-actions class="justify-end">
+              <v-btn 
+                  color="primary" 
+                  @click="handleSubmitAndNext" 
+                  :disabled="!currentAnswer"
+                  size="large"
                 >
-                  <v-radio
-                    v-for="(option, index) in currentQuestion.options"
-                    :key="index"
-                    :value="getOptionValue(option)"
-                    :label="getOptionLabel(option)"
-                    class="mb-2"
-                  />
-                </v-radio-group>
-
-                <!-- Open-ended -->
-                <v-textarea 
-                  v-else 
-                  v-model="currentAnswer" 
-                  label="Your answer" 
-                  rows="4"
-                  outlined
-                  counter
-                  maxlength="500"
-                  @input="handleAnswerChangeDebounced"
-                />
-              </v-card-text>
-            </v-card>
-
-            <v-card-actions class="justify-space-between">
-              <v-btn 
-                v-if="currentQuestionIndex > 0" 
-                @click="prevQuestion"
-                outlined
-              >
-                <v-icon left>mdi-arrow-left</v-icon>
-                Previous
-              </v-btn>
-              <v-spacer v-else />
-              
-              <v-btn 
-                color="primary" 
-                @click="nextQuestion" 
-                :disabled="!currentAnswer"
-                size="large"
-              >
-                {{ currentQuestionIndex === questions.length - 1 ? 'Submit' : 'Next' }}
-                <v-icon right v-if="currentQuestionIndex < questions.length - 1">mdi-arrow-right</v-icon>
-                <v-icon right v-else>mdi-check</v-icon>
+                  {{ currentQuestionIndex === questions.length - 1 ? 'Complete Quiz' : 'Next Question' }}
+                  <v-icon right v-if="currentQuestionIndex < questions.length - 1">mdi-arrow-right</v-icon>
+                  <v-icon right v-else>mdi-check</v-icon>
               </v-btn>
             </v-card-actions>
           </div>
 
-          <div v-else-if="pollStarted">
-            <div class="text-center">
-              <v-icon size="64" color="success">mdi-check-circle</v-icon>
-              <h3 class="mt-4 mb-2">{{ selectedPoll?.type || 'Poll' }} Complete!</h3>
-              <p class="text-body-1">Thank you for your participation.</p>
-              <v-btn color="primary" @click="closePoll" class="mt-4">Close</v-btn>
-            </div>
-          </div>
+        
 
           <div v-else>
             <v-card elevation="0" class="mb-4">
@@ -431,8 +401,10 @@
     </v-snackbar>
   </v-container>
 </template>
+
+
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import homeService from '../services/homeService'
 
 // User and data state
@@ -458,16 +430,27 @@ const passwordError = ref('')
 const pollStarted = ref(false)
 const currentQuestionIndex = ref(0)
 const questions = ref([])
-const answers = ref([])
 const currentAnswer = ref('')
 const timeRemaining = ref(0)
 const timerInterval = ref(null)
+
+// New state for immediate answer submission
+const answerSentStatus = ref(null)
+const socketConnected = ref(false)
 
 // Completion tracking
 const completedPollIds = ref(new Set())
 
 onMounted(async () => {
   await initializeData()
+})
+
+onUnmounted(() => {
+  stopTimer()
+  // Disconnect socket when component unmounts
+  if (selectedPoll.value) {
+    homeService.disconnectSocket()
+  }
 })
 
 async function initializeData() {
@@ -675,11 +658,20 @@ function openPoll(poll) {
   enteredPassword.value = ''
   passwordError.value = ''
   resetPollState()
+  
+  homeService.initializeSocketConnection(poll.id)
+  socketConnected.value = true
 }
 
 function closePoll() {
   stopTimer()
   pollDialog.value = false
+  
+  if (selectedPoll.value) {
+    homeService.disconnectSocket(selectedPoll.value.id)
+    socketConnected.value = false
+  }
+  
   selectedPoll.value = null
   resetPollState()
 }
@@ -688,10 +680,10 @@ function resetPollState() {
   pollStarted.value = false
   currentQuestionIndex.value = 0
   questions.value = []
-  answers.value = []
   currentAnswer.value = ''
   timeRemaining.value = 0
   passwordVerified.value = false
+  answerSentStatus.value = null
 }
 
 function verifyPassword() {
@@ -705,7 +697,6 @@ function verifyPassword() {
 
 function startPoll() {
   questions.value = selectedPoll.value.questions || []
-  answers.value = new Array(questions.value.length).fill('')
   currentQuestionIndex.value = 0
   currentAnswer.value = ''
   pollStarted.value = true
@@ -717,9 +708,6 @@ function startTimer() {
   timeRemaining.value = selectedPoll.value.timePerQuestion || 30
   timerInterval.value = setInterval(() => {
     timeRemaining.value--
-    if (timeRemaining.value <= 0) {
-      nextQuestion()
-    }
   }, 1000)
 }
 
@@ -730,76 +718,117 @@ function stopTimer() {
   }
 }
 
-function nextQuestion() {
-  answers.value[currentQuestionIndex.value] = currentAnswer.value
+function handleAnswerChange() {
+  answerSentStatus.value = null
+}
+
+async function handleSubmitAndNext() {
+  if (!currentAnswer.value) {
+    showSnackbar('Please select an answer before proceeding.', 'warning')
+    return
+  }
+  await submitCurrentAnswer()
+  await new Promise(resolve => setTimeout(resolve, 500))
   if (currentQuestionIndex.value < questions.value.length - 1) {
     currentQuestionIndex.value++
-    currentAnswer.value = answers.value[currentQuestionIndex.value] || ''
+    currentAnswer.value = ''
+    answerSentStatus.value = null
     startTimer()
   } else {
     stopTimer()
-    submitPoll()
+    await completePollAndClose()
   }
 }
 
-function prevQuestion() {
-  answers.value[currentQuestionIndex.value] = currentAnswer.value
-  if (currentQuestionIndex.value > 0) {
-    currentQuestionIndex.value--
-    currentAnswer.value = answers.value[currentQuestionIndex.value] || ''
-    startTimer()
-  }
-}
-
-// Poll submission
-function submitPoll() {
-  const user = homeService.getUserInfo()
-  if (!selectedPoll.value.anonymous && !homeService.isAuthenticated()) {
-    showSnackbar('Authentication required for this poll. Please log in.', 'error')
-    return
-  }
-
+async function completePollAndClose() {
   try {
-    const responses = answers.value.map((answer, index) => {
-      const question = questions.value[index]
-      let optionId
-
-      if (question.type === 'Multiple Choice' || question.type === 'True/False') {
-        if (typeof answer === 'number') {
-          optionId = answer
-        } else {
-          const selectedOption = question.options?.find(opt => 
-            opt.text === answer || opt.id === answer
-          )
-          optionId = selectedOption ? selectedOption.id : null
-        }
-      } else {
-        optionId = answer
-      }
-      return {
-        questionId: question.id,
-        optionId: optionId,
-        answer: answer
-      }
-    })
-
-    const pollData = { responses }
-
-    homeService.submitPollResponse(selectedPoll.value.id, pollData)
-      .then(() => {
-        saveCompletedPoll(selectedPoll.value.id)
-        saveCompletionTime(selectedPoll.value.id)
-        showSnackbar(`${selectedPoll.value.type || 'Poll'} submitted successfully! Thank you for your participation.`, 'success')
-        closePoll()
-      })
-      .catch((error) => {
-        console.error('Submission error:', error)
-        showSnackbar('Error submitting poll. Please try again.', 'error')
-      })
-
+    console.log('Completing quiz...')
+    
+    // Mark as completed
+    await homeService.markPollAsCompleted(selectedPoll.value.id)
+    saveCompletedPoll(selectedPoll.value.id)
+    saveCompletionTime(selectedPoll.value.id)
+    showSnackbar(`${selectedPoll.value.type || 'Poll'} completed successfully!`, 'success')
+    closePoll()
+    await loadAllPolls()
+    
   } catch (error) {
-    console.error('Poll data preparation error:', error)
-    showSnackbar('Error preparing poll data: ' + error.message, 'error')
+    console.error('Error completing poll:', error)
+    showSnackbar('Error completing quiz.', 'error')
+  }
+}
+
+let isSubmittingAnswer = false
+async function submitCurrentAnswer() {
+  if (!currentAnswer.value || isSubmittingAnswer) return
+  
+  isSubmittingAnswer = true
+  const user = homeService.getUserInfo()
+  const userInfo = {
+    name: user?.firstName || user?.name || 'Anonymous',
+    email: user?.email,
+    id: user?.id
+  }
+  
+  try {
+    await homeService.submitQuestionAnswer(
+      selectedPoll.value.id,
+      currentQuestionIndex.value,
+      currentAnswer.value,
+      userInfo
+    )
+    
+    answerSentStatus.value = {
+      type: 'success',
+      message: `Answer submitted!`
+    }
+    
+    setTimeout(() => {
+      answerSentStatus.value = null
+    }, 1500)
+    
+  } catch (error) {
+    console.error('Error submitting answer:', error)
+    answerSentStatus.value = {
+      type: 'error',
+      message: 'Failed to submit answer.'
+    }
+  } finally {
+    isSubmittingAnswer = false
+  }
+}
+
+function nextQuestion() {
+  if (currentAnswer.value && !answerSentStatus.value) {
+    submitCurrentAnswer()
+  }
+  
+  if (currentQuestionIndex.value < questions.value.length - 1) {
+    currentQuestionIndex.value++
+    currentAnswer.value = '' 
+    answerSentStatus.value = null 
+    startTimer()
+  } else {
+    stopTimer()
+    markPollAsCompleted()
+  }
+}
+
+async function markPollAsCompleted() {
+  try {
+    if (currentAnswer.value && !answerSentStatus.value) {
+      await submitCurrentAnswer()
+      await new Promise(resolve => setTimeout(resolve, 500))
+    }
+    await homeService.markPollAsCompleted(selectedPoll.value.id)
+    saveCompletedPoll(selectedPoll.value.id)
+    saveCompletionTime(selectedPoll.value.id)
+    
+    showSnackbar(`${selectedPoll.value.type || 'Poll'} completed successfully!`, 'success')
+    
+  } catch (error) {
+    console.error('Error completing poll:', error)
+    showSnackbar('Error completing poll. Please try again.', 'error')
   }
 }
 </script>

@@ -25,11 +25,11 @@ class SocketService {
         })
 
         this.socket.on('connect', () => {
-            console.log('Socket connected:', this.socket.id)
+            console.log(`Socket connected to backend with ID: ${this.socket.id}`)
         })
 
         this.socket.on('disconnect', () => {
-            console.log('Socket disconnected')
+            console.log(`Socket disconnected from backend ID: ${this.socket.id}`)
         })
 
         this.socket.on('connect_error', (error) => {
@@ -39,9 +39,10 @@ class SocketService {
 
     disconnect() {
         if (this.socket) {
+            const socketId = this.socket.id
             this.socket.disconnect()
             this.socket = null
-            console.log('Socket disconnected manually')
+            console.log(`Socket disconnected from backend ID: ${socketId}`)
         }
     }
 
@@ -54,7 +55,6 @@ class SocketService {
         }
     }
 
-    // INSTRUCTOR METHODS - For viewing results and connected users
     joinPollResultsRoom(pollId) {
         if (!this.socket?.connected) this.connect()
 
@@ -102,7 +102,6 @@ class SocketService {
         }
     }
 
-    // STUDENT METHODS - For participating in polls/quizzes
     joinPollParticipation(pollId, userInfo) {
         if (!this.socket?.connected) this.connect()
 
@@ -118,18 +117,20 @@ class SocketService {
     leavePollParticipation(pollId) {
         if (this.socket?.connected) {
             const participationRoom = `poll_${pollId}_participation`
+            const socketId = this.socket.id
             this.socket.emit('leave_poll_participation', {
                 pollId,
                 roomName: participationRoom
             })
-            console.log(`[SocketService] Student left participation room: ${participationRoom}`)
+            console.log(`[SocketService] Student left participation room: ${participationRoom} - Socket ID: ${socketId}`)
         }
     }
 
-    // Submit individual question answers in real-time
     submitStudentAnswer(pollId, questionIndex, answer) {
         if (this.socket?.connected) {
             const user = this.getUserInfo()
+            const socketId = this.socket.id
+
             this.socket.emit('student_answer_submitted', {
                 pollId,
                 questionIndex,
@@ -141,7 +142,8 @@ class SocketService {
                 },
                 timestamp: new Date().toISOString()
             })
-            console.log(`[SocketService] Student answer submitted via socket - Poll: ${pollId}, Question: ${questionIndex}, Answer: "${answer}"`)
+
+            console.log(`[SocketService] Student answer submitted via socket ID ${socketId} - Poll: ${pollId}, Question: ${questionIndex}, Answer: "${answer}"`)
         } else {
             console.warn('[SocketService] Cannot submit answer: socket not connected')
         }
@@ -166,6 +168,8 @@ class SocketService {
     emitPollCompleted(pollId, responses) {
         if (this.socket?.connected) {
             const user = this.getUserInfo()
+            const socketId = this.socket.id
+
             this.socket.emit('poll_completed', {
                 pollId,
                 responses,
@@ -176,7 +180,8 @@ class SocketService {
                 },
                 timestamp: new Date().toISOString()
             })
-            console.log(`[SocketService] Poll completion emitted for poll ${pollId}`)
+
+            console.log(`[SocketService] Poll completion emitted via socket ID ${socketId} for poll ${pollId}`)
         }
     }
 
@@ -214,7 +219,6 @@ class SocketService {
         }
     }
 
-    // Utility methods
     getUserInfo() {
         try {
             return JSON.parse(localStorage.getItem("user"))
@@ -226,8 +230,9 @@ class SocketService {
     // Generic emit and listen methods
     emit(event, data) {
         if (this.socket?.connected) {
+            const socketId = this.socket.id
             this.socket.emit(event, data)
-            console.log(`[SocketService] Event emitted: ${event}`, data)
+            console.log(`[SocketService] Event '${event}' emitted via socket ID ${socketId}:`, data)
         } else {
             console.warn(`[SocketService] Cannot emit event ${event}: socket not connected`)
         }

@@ -167,30 +167,17 @@ export default {
             });
     },
 
-    // Start real-time results viewing (FOR INSTRUCTORS)
-    startRealTimeResults(pollId, onResultsUpdate, onConnectedClientsUpdate = null) {
-        console.log(`[pollService] Starting real-time results for poll ${pollId}`);
+    // Start real-time results viewing
+    startRealTimeResults(pollId, onResultsUpdate) {
         socketService.connect();
         socketService.joinPollResultsRoom(pollId);
 
-        // Listen for connected clients updates
         socketService.on('connected_clients', (data) => {
-            console.log(`[pollService] Connected clients for poll ${pollId}:`, data.clients);
-            if (onConnectedClientsUpdate) {
-                onConnectedClientsUpdate(data.clients);
-            }
+            console.log('These are the clients that are connected right now:', data.clients);
         });
 
-        // Listen for poll results updates
         socketService.onPollResultsUpdate((data) => {
-            console.log(`[pollService] Poll results update received for poll ${pollId}:`, data);
             onResultsUpdate(data);
-        });
-
-        // Listen for real-time answer submissions
-        socketService.onStudentAnswerSubmitted((data) => {
-            console.log(`[pollService] Student answer submitted in real-time:`, data);
-            // This will trigger a results refresh automatically
         });
     },
 
@@ -202,65 +189,9 @@ export default {
         socketService.leavePollResultsRoom(pollId);
         console.log(`[pollService] Left poll results room for poll ${pollId}`);
 
-        // Remove all listeners
+        // Remove the listener
         socketService.offPollResultsUpdate();
-        socketService.offConnectedClientsUpdate();
-        socketService.offStudentAnswerSubmitted();
-        console.log(`[pollService] Removed all listeners for poll ${pollId}`);
-    },
-
-    // Start participating in poll/quiz (FOR STUDENTS)
-    startPollParticipation(pollId, userInfo) {
-        console.log(`[pollService] Starting poll participation for poll ${pollId}`, userInfo);
-        socketService.connect();
-
-        // Join the poll room as a participant
-        socketService.emit('join_poll_participation', {
-            pollId,
-            userInfo: {
-                name: userInfo.name || userInfo.firstName || 'Anonymous',
-                email: userInfo.email,
-                id: userInfo.id
-            }
-        });
-    },
-
-    // Submit individual question answer in real-time (FOR STUDENTS)
-    submitQuestionAnswer(pollId, questionIndex, answer, userInfo) {
-        console.log(`[pollService] Submitting answer for poll ${pollId}, question ${questionIndex}:`, answer);
-
-        // Submit via socket for real-time updates
-        socketService.submitStudentAnswer(pollId, questionIndex, answer);
-
-        // Also submit to API for persistence
-        const token = localStorage.getItem("authToken");
-        if (token) {
-            return apiClient
-                .post(`/polls/${pollId}/question-response`, {
-                    questionIndex,
-                    answer,
-                    userInfo
-                }, {
-                    headers: { Authorization: `Bearer ${token}` }
-                })
-                .then(res => {
-                    console.log(`[pollService] Question answer saved to database for poll ${pollId}`);
-                    return res.data;
-                })
-                .catch(error => {
-                    console.error(`[pollService] Error saving question answer:`, error);
-                    // Don't throw error here, socket submission is primary
-                    return null;
-                });
-        }
-
-        return Promise.resolve(null);
-    },
-
-    // Stop participating in poll/quiz
-    stopPollParticipation(pollId) {
-        console.log(`[pollService] Stopping poll participation for poll ${pollId}`);
-        socketService.emit('leave_poll_participation', { pollId });
+        console.log(`[pollService] Removed poll results update listener for poll ${pollId}`);
     },
 
     generatePollWithAI(message, type = 'poll') {
@@ -337,44 +268,35 @@ export default {
         }
     },
 
-    // Final submission when poll/quiz is completed (FOR STUDENTS)
-    async submitPollCompletion(pollId, allResponses) {
-        console.log(`[pollService] Submitting final poll completion for poll ${pollId}`, allResponses);
+    // Submit quiz responses with socket and logs
+    async submitQuizResponses(pollId, responses) {
+        console.log(`[pollService] Submitting quiz responses for poll ${pollId}`, responses);
         const token = localStorage.getItem("authToken");
         if (!token) throw new Error("No authentication token found.");
 
-        // Submit final completion to database
+        // Submit to database via API
         const result = await apiClient
-            .post(`/polls/${pollId}/complete`, { responses: allResponses }, {
+            .post(`/polls/${pollId}/responses`, { responses }, {
                 headers: { Authorization: `Bearer ${token}` }
             })
             .then(res => {
-                console.log(`[pollService] Poll completion submitted successfully for poll ${pollId}`);
+                console.log(`[pollService] Quiz responses submitted successfully for poll ${pollId}`);
                 return res.data;
             })
             .catch(error => {
-                console.error(`[pollService] Error submitting poll completion for poll ${pollId}:`, error.response?.data?.message || error.message);
+                console.error(`[pollService] Error submitting quiz responses for poll ${pollId}:`, error.response?.data?.message || error.message);
                 throw error;
             });
 
-        // Emit final completion event via socket
-        console.log(`[pollService] Emitting 'poll_completed' event for poll ${pollId}`);
-        socketService.emit('poll_completed', {
+        // Emit to Socket.IO for real-time updates with log
+        console.log(`[pollService] Emitting 'quiz_submitted' event for poll ${pollId}`);
+        socketService.emit('quiz_submitted', {
             pollId,
-            responses: allResponses,
+            responses,
             timestamp: new Date().toISOString()
         });
 
-        // Leave the poll participation
-        this.stopPollParticipation(pollId);
-
         return result;
-    },
-
-    // Legacy method for backward compatibility
-    async submitQuizResponses(pollId, responses) {
-        console.log(`[pollService] [LEGACY] Submitting quiz responses for poll ${pollId}`, responses);
-        return this.submitPollCompletion(pollId, responses);
     },
 
     async getQuizResults(quizId) {
