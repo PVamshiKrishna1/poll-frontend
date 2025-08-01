@@ -1,6 +1,26 @@
 <template>
   <v-container>
-    <h2 class="welcome">Welcome, {{ firstName }}</h2>
+    <div class="d-flex justify-space-between align-center mb-4">
+      <h2 class="welcome">Welcome, {{ firstName }}</h2>
+      <v-btn 
+        color="primary" 
+        @click="refreshData" 
+        :loading="refreshing"
+        prepend-icon="mdi-refresh"
+      >
+        Refresh
+      </v-btn>
+    </div>
+
+    <!-- Loading Overlay -->
+    <v-overlay v-model="refreshing" class="align-center justify-center">
+      <v-progress-circular
+        indeterminate
+        size="64"
+        color="primary"
+      />
+      <p class="mt-4">Refreshing data...</p>
+    </v-overlay>
 
     <!-- Class Selection View -->
     <div v-if="!selectedClass" class="classes-section">
@@ -25,8 +45,17 @@
             </v-card-title>
             <v-card-text>
               <p><strong>Instructor:</strong> {{ classItem.instructorName || 'N/A' }}</p>
-              <p><strong>Active Polls:</strong> {{ getActivePollsCount(classItem.name) }}</p>
-              <p><strong>Upcoming Polls:</strong> {{ getUpcomingPollsCount(classItem.name) }}</p>
+              <div class="d-flex justify-space-between">
+                <v-chip small color="success" text-color="white">
+                  Active: {{ getActivePollsCount(classItem.name) }}
+                </v-chip>
+                <v-chip small color="warning" text-color="white">
+                  Upcoming: {{ getUpcomingPollsCount(classItem.name) }}
+                </v-chip>
+                <v-chip small color="info" text-color="white">
+                  Completed: {{ getCompletedPollsCount(classItem.name) }}
+                </v-chip>
+              </div>
             </v-card-text>
             <v-card-actions>
               <v-btn color="primary" @click.stop="selectClass(classItem)">
@@ -39,27 +68,64 @@
       </v-row>
 
       <!-- Global "All Participants" Polls Section -->
-      <div v-if="globalPolls.length > 0" class="poll-section mt-8">
+      <div v-if="availableGlobalPolls.length > 0 || completedGlobalPolls.length > 0" class="poll-section mt-8">
         <h3>General Polls</h3>
-        <v-row>
-          <v-col v-for="poll in globalPolls" :key="poll.id" cols="12" md="6">
-            <v-card class="poll-card">
-              <v-card-title>{{ poll.title }}</v-card-title>
-              <v-card-text>
-                <p>{{ poll.description }}</p>
-                <p><strong>Start:</strong> {{ formatTime(poll.startDateTime) }}</p>
-                <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
-                <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
-                <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
-                <p v-if="poll.status === 'Finished'">Poll Completed!</p>
-              </v-card-text>
-              <v-card-actions>
-                <v-btn v-if="poll.status !== 'Finished'" color="primary" @click="openPoll(poll)">Take Poll</v-btn>
-                <v-btn v-if="poll.status === 'Finished'" color="red" @click="retakePoll(poll)">Re-take Poll</v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-col>
-        </v-row>
+        
+        <!-- Available Global Polls -->
+        <div v-if="availableGlobalPolls.length > 0">
+          <h4 class="mb-3">Available</h4>
+          <v-row>
+            <v-col v-for="poll in availableGlobalPolls" :key="poll.id" cols="12" md="6">
+              <v-card class="poll-card">
+                <v-card-title class="d-flex justify-space-between align-center">
+                  {{ poll.title }}
+                  <v-chip :color="poll.type === 'Quiz' ? 'orange' : 'blue'" small text-color="white">
+                    {{ poll.type || 'Poll' }}
+                  </v-chip>
+                </v-card-title>
+                <v-card-text>
+                  <p>{{ poll.description }}</p>
+                  <p><strong>Start:</strong> {{ formatTime(poll.startDateTime) }}</p>
+                  <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
+                  <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
+                  <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
+                </v-card-text>
+                <v-card-actions>
+                  <v-btn color="primary" @click="openPoll(poll)">
+                    Take {{ poll.type || 'Poll' }}
+                  </v-btn>
+                </v-card-actions>
+              </v-card>
+            </v-col>
+          </v-row>
+        </div>
+
+        <!-- Completed Global Polls -->
+        <div v-if="completedGlobalPolls.length > 0" class="mt-6">
+          <h4 class="mb-3">Completed</h4>
+          <v-row>
+            <v-col v-for="poll in completedGlobalPolls" :key="poll.id" cols="12" md="6">
+              <v-card class="poll-card completed-poll">
+                <v-card-title class="d-flex justify-space-between align-center">
+                  {{ poll.title }}
+                  <div>
+                    <v-chip :color="poll.type === 'Quiz' ? 'orange' : 'blue'" small text-color="white" class="mr-2">
+                      {{ poll.type || 'Poll' }}
+                    </v-chip>
+                    <v-chip color="success" small text-color="white">Completed</v-chip>
+                  </div>
+                </v-card-title>
+                <v-card-text>
+                  <p>{{ poll.description }}</p>
+                  <p><strong>Completed:</strong> {{ formatTime(getCompletionTime(poll.id)) }}</p>
+                </v-card-text>
+                <v-card-actions>
+                  <v-btn disabled color="grey">Already Completed</v-btn>
+                </v-card-actions>
+              </v-card>
+            </v-col>
+          </v-row>
+        </div>
       </div>
     </div>
 
@@ -76,9 +142,9 @@
         </div>
       </div>
 
-      <!-- Active Polls Section -->
+      <!-- Available Polls Section -->
       <div class="poll-section">
-        <h3>Available Polls</h3>
+        <h3>Available Polls & Quizzes</h3>
 
         <div v-if="loading" class="center">
           <v-progress-circular indeterminate color="primary" />
@@ -93,18 +159,23 @@
         <v-row v-else>
           <v-col v-for="poll in classActivePolls" :key="poll.id" cols="12" md="6">
             <v-card class="poll-card">
-              <v-card-title>{{ poll.title }}</v-card-title>
+              <v-card-title class="d-flex justify-space-between align-center">
+                {{ poll.title }}
+                <v-chip :color="poll.type === 'Quiz' ? 'orange' : 'blue'" small text-color="white">
+                  {{ poll.type || 'Poll' }}
+                </v-chip>
+              </v-card-title>
               <v-card-text>
                 <p>{{ poll.description }}</p>
                 <p><strong>Start:</strong> {{ formatTime(poll.startDateTime) }}</p>
                 <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
                 <p><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
                 <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
-                <p v-if="poll.status === 'Finished'">Poll Completed!</p>
               </v-card-text>
               <v-card-actions>
-                <v-btn v-if="poll.status !== 'Finished'" color="primary" @click="openPoll(poll)">Take Poll</v-btn>
-                <v-btn v-if="poll.status === 'Finished'" color="red" @click="retakePoll(poll)">Re-take Poll</v-btn>
+                <v-btn color="primary" @click="openPoll(poll)">
+                  Take {{ poll.type || 'Poll' }}
+                </v-btn>
               </v-card-actions>
             </v-card>
           </v-col>
@@ -113,12 +184,17 @@
 
       <!-- Upcoming Polls Section -->
       <div class="poll-section">
-        <h3>Upcoming Polls</h3>
+        <h3>Upcoming Polls & Quizzes</h3>
 
         <v-row v-if="classUpcomingPolls.length > 0">
           <v-col v-for="poll in classUpcomingPolls" :key="poll.id" cols="12" md="6">
             <v-card class="poll-card upcoming">
-              <v-card-title>{{ poll.title }}</v-card-title>
+              <v-card-title class="d-flex justify-space-between align-center">
+                {{ poll.title }}
+                <v-chip :color="poll.type === 'Quiz' ? 'orange' : 'blue'" small text-color="white">
+                  {{ poll.type || 'Poll' }}
+                </v-chip>
+              </v-card-title>
               <v-card-text>
                 <p>{{ poll.description }}</p>
                 <p><strong>Starts At:</strong> {{ formatTime(poll.startDateTime) }}</p>
@@ -127,7 +203,7 @@
                 <p><strong>Password:</strong> {{ poll.password ? 'Yes' : 'No' }}</p>
               </v-card-text>
               <v-card-actions>
-                <v-btn disabled color="grey">Poll Not Started</v-btn>
+                <v-btn disabled color="grey">Not Started Yet</v-btn>
               </v-card-actions>
             </v-card>
           </v-col>
@@ -138,14 +214,64 @@
           <p>No upcoming polls in this class</p>
         </div>
       </div>
+
+      <!-- Completed Polls Section -->
+      <div class="poll-section">
+        <h3>Completed Polls & Quizzes</h3>
+
+        <v-row v-if="classCompletedPolls.length > 0">
+          <v-col v-for="poll in classCompletedPolls" :key="poll.id" cols="12" md="6">
+            <v-card class="poll-card completed-poll">
+              <v-card-title class="d-flex justify-space-between align-center">
+                {{ poll.title }}
+                <div>
+                  <v-chip :color="poll.type === 'Quiz' ? 'orange' : 'blue'" small text-color="white" class="mr-2">
+                    {{ poll.type || 'Poll' }}
+                  </v-chip>
+                  <v-chip color="success" small text-color="white">Completed</v-chip>
+                </div>
+              </v-card-title>
+              <v-card-text>
+                <p>{{ poll.description }}</p>
+                <p><strong>Completed:</strong> {{ formatTime(getCompletionTime(poll.id)) }}</p>
+                <p><strong>Questions:</strong> {{ poll.questions?.length || 0 }}</p>
+              </v-card-text>
+              <v-card-actions>
+                <v-btn disabled color="grey">Already Completed</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-col>
+        </v-row>
+
+        <div v-else class="center">
+          <v-icon size="64" color="grey">mdi-check-circle-outline</v-icon>
+          <p>No completed polls or quizzes in this class</p>
+        </div>
+      </div>
     </div>
 
-    <!-- Poll Dialog Modal (unchanged) -->
+    <!-- Poll Dialog Modal -->
     <v-dialog v-model="pollDialog" fullscreen scrollable transition="dialog-bottom-transition">
       <v-card>
         <v-card-title class="d-flex justify-space-between align-center">
           <span>{{ selectedPoll?.title }}</span>
-          <v-btn icon @click="closePoll"><v-icon>mdi-close</v-icon></v-btn>
+          <div class="d-flex align-center">
+            <v-chip :color="selectedPoll?.type === 'Quiz' ? 'orange' : 'blue'" small text-color="white" class="mr-3">
+              {{ selectedPoll?.type || 'Poll' }}
+            </v-chip>
+            <!-- Real-time Connection Status Indicator -->
+            <v-chip 
+              v-if="pollStarted && socketConnected" 
+              small 
+              color="success" 
+              text-color="white" 
+              class="mr-3"
+            >
+              <v-icon small class="mr-1">mdi-wifi</v-icon>
+              Live
+            </v-chip>
+            <v-btn icon @click="closePoll"><v-icon>mdi-close</v-icon></v-btn>
+          </div>
         </v-card-title>
         <v-divider />
 
@@ -164,66 +290,166 @@
           <div v-else-if="pollStarted && currentQuestionIndex < questions.length">
             <v-progress-linear :value="((currentQuestionIndex + 1) / questions.length) * 100" color="primary" class="mb-4" />
             
-            <div class="timer-bar">
-              <v-icon color="primary" class="mr-1">mdi-timer</v-icon>
-              <span>{{ timeRemaining }}s</span>
+            <div class="d-flex justify-space-between align-center mb-4">
+              <div class="timer-bar d-flex align-center">
+                <v-icon color="primary" class="mr-1">mdi-timer</v-icon>
+                <span class="text-h6">{{ timeRemaining }}s</span>
+              </div>
+              <div class="text-body-2 grey--text">
+                Question {{ currentQuestionIndex + 1 }} of {{ questions.length }}
+              </div>
             </div>
 
-            <h3>Question {{ currentQuestionIndex + 1 }}</h3>
-            <p class="question-text">{{ getQuestionText(currentQuestion) }}</p>
+            <!-- Real-time Answer Status -->
+            <div v-if="answerSentStatus" class="mb-3">
+              <v-alert 
+                :type="answerSentStatus.type" 
+                dense 
+                dismissible 
+                @input="answerSentStatus = null"
+              >
+                {{ answerSentStatus.message }}
+              </v-alert>
+            </div>
 
-            <!-- Multiple Choice -->
-            <v-radio-group v-if="currentQuestion.options" v-model="currentAnswer">
-              <v-radio
-                v-for="(option, index) in currentQuestion.options"
-                :key="index"
-                :value="getOptionValue(option)"
-                :label="getOptionLabel(option)"
-              />
-            </v-radio-group>
+            <v-card class="mb-4" elevation="2">
+              <v-card-text>
+                <h3 class="mb-3">{{ getQuestionText(currentQuestion) }}</h3>
 
-            <!-- Open-ended fallback -->
-            <v-textarea v-else v-model="currentAnswer" label="Your answer" rows="3" />
+                <!-- Multiple Choice -->
+                <v-radio-group 
+                  v-if="currentQuestion.options && currentQuestion.type !== 'Open-ended'" 
+                  v-model="currentAnswer"
+                  @change="handleAnswerChange"
+                >
+                  <v-radio
+                    v-for="(option, index) in currentQuestion.options"
+                    :key="index"
+                    :value="getOptionValue(option)"
+                    :label="getOptionLabel(option)"
+                    class="mb-2"
+                  />
+                </v-radio-group>
 
-            <v-card-actions>
-              <v-btn v-if="currentQuestionIndex > 0" @click="prevQuestion">Back</v-btn>
-              <v-spacer />
-              <v-btn color="primary" @click="nextQuestion" :disabled="!currentAnswer">
+                <!-- Open-ended -->
+                <v-textarea 
+                  v-else 
+                  v-model="currentAnswer" 
+                  label="Your answer" 
+                  rows="4"
+                  outlined
+                  counter
+                  maxlength="500"
+                  @input="handleAnswerChangeDebounced"
+                />
+              </v-card-text>
+            </v-card>
+
+            <v-card-actions class="justify-space-between">
+              <v-btn 
+                v-if="currentQuestionIndex > 0" 
+                @click="prevQuestion"
+                outlined
+              >
+                <v-icon left>mdi-arrow-left</v-icon>
+                Previous
+              </v-btn>
+              <v-spacer v-else />
+              
+              <v-btn 
+                color="primary" 
+                @click="nextQuestion" 
+                :disabled="!currentAnswer"
+                size="large"
+              >
                 {{ currentQuestionIndex === questions.length - 1 ? 'Submit' : 'Next' }}
+                <v-icon right v-if="currentQuestionIndex < questions.length - 1">mdi-arrow-right</v-icon>
+                <v-icon right v-else>mdi-check</v-icon>
               </v-btn>
             </v-card-actions>
           </div>
 
           <div v-else-if="pollStarted">
-            <h3>Poll complete</h3>
-            <p>Thanks for participating!</p>
-            <v-btn color="primary" @click="closePoll">Close</v-btn>
+            <div class="text-center">
+              <v-icon size="64" color="success">mdi-check-circle</v-icon>
+              <h3 class="mt-4 mb-2">{{ selectedPoll?.type || 'Poll' }} Complete!</h3>
+              <p class="text-body-1">Thank you for your participation.</p>
+              <v-btn color="primary" @click="closePoll" class="mt-4">Close</v-btn>
+            </div>
           </div>
 
           <div v-else>
-            <p>{{ selectedPoll?.description }}</p>
-            <p><strong>Questions:</strong> {{ selectedPoll?.questions?.length || 0 }}</p>
-            <p><strong>Time per question:</strong> {{ selectedPoll?.timePerQuestion }}s</p>
-            <v-btn color="primary" @click="startPoll">Start</v-btn>
+            <v-card elevation="0" class="mb-4">
+              <v-card-text>
+                <p class="text-body-1">{{ selectedPoll?.description }}</p>
+                <v-divider class="my-4" />
+                <div class="d-flex justify-space-around text-center">
+                  <div>
+                    <v-icon color="primary" size="24">mdi-help-circle</v-icon>
+                    <p class="text-caption mt-1">{{ selectedPoll?.questions?.length || 0 }} Questions</p>
+                  </div>
+                  <div>
+                    <v-icon color="primary" size="24">mdi-timer</v-icon>
+                    <p class="text-caption mt-1">{{ selectedPoll?.timePerQuestion || 0 }}s per question</p>
+                  </div>
+                  <div>
+                    <v-icon color="primary" size="24">mdi-lock</v-icon>
+                    <p class="text-caption mt-1">{{ selectedPoll?.password ? 'Password Required' : 'No Password' }}</p>
+                  </div>
+                </div>
+              </v-card-text>
+            </v-card>
+            <div class="text-center">
+              <v-btn color="primary" size="large" @click="startPoll">
+                Start {{ selectedPoll?.type || 'Poll' }}
+                <v-icon right>mdi-play</v-icon>
+              </v-btn>
+            </div>
           </div>
         </v-card-text>
       </v-card>
     </v-dialog>
+
+    <!-- Snackbar for notifications -->
+    <v-snackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="4000"
+      top
+      right
+    >
+      {{ snackbarText }}
+      <template v-slot:actions>
+        <v-btn
+          color="white"
+          variant="text"
+          @click="snackbar = false"
+        >
+          Close
+        </v-btn>
+      </template>
+    </v-snackbar>
   </v-container>
 </template>
-
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import homeService from '../services/homeService'
 
+// User and data state
 const firstName = ref('Guest')
 const polls = ref([])
 const userClasses = ref([])
 const selectedClass = ref(null)
 const loading = ref(true)
 const loadingClasses = ref(true)
+const refreshing = ref(false)
 
-// Poll dialog variables (unchanged)
+// Snackbar state
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
+
+// Poll dialog state
 const pollDialog = ref(false)
 const selectedPoll = ref(null)
 const enteredPassword = ref('')
@@ -237,14 +463,35 @@ const currentAnswer = ref('')
 const timeRemaining = ref(0)
 const timerInterval = ref(null)
 
+// Completion tracking
+const completedPollIds = ref(new Set())
+
 onMounted(async () => {
+  await initializeData()
+})
+
+async function initializeData() {
   const user = homeService.getUserInfo()
   if (user?.firstName) firstName.value = user.firstName
   else if (user?.email) firstName.value = user.email.split('@')[0]
-
+  loadCompletedPolls()
   await loadUserClasses()
   await loadAllPolls()
-})
+}
+
+async function refreshData() {
+  refreshing.value = true
+  try {
+    polls.value = []
+    userClasses.value = []
+    await loadUserClasses()
+    await loadAllPolls()
+  } catch (error) {
+    console.error('Error refreshing data:', error)
+  } finally {
+    refreshing.value = false
+  }
+}
 
 async function loadUserClasses() {
   loadingClasses.value = true
@@ -272,33 +519,79 @@ async function loadAllPolls() {
   }
 }
 
+// Completion tracking functions
+function loadCompletedPolls() {
+  const user = homeService.getUserInfo()
+  const userId = user?.id || user?.email || 'guest'
+  const completed = JSON.parse(localStorage.getItem(`completedPolls_${userId}`) || '[]')
+  completedPollIds.value = new Set(completed)
+}
+
+function saveCompletedPoll(pollId) {
+  const user = homeService.getUserInfo()
+  const userId = user?.id || user?.email || 'guest'
+  completedPollIds.value.add(pollId)
+  localStorage.setItem(`completedPolls_${userId}`, JSON.stringify([...completedPollIds.value]))
+}
+
+function getCompletionTime(pollId) {
+  const user = homeService.getUserInfo()
+  const userId = user?.id || user?.email || 'guest'
+  const completionTimes = JSON.parse(localStorage.getItem(`completionTimes_${userId}`) || '{}')
+  return completionTimes[pollId] || new Date().toISOString()
+}
+
+function saveCompletionTime(pollId) {
+  const user = homeService.getUserInfo()
+  const userId = user?.id || user?.email || 'guest'
+  const completionTimes = JSON.parse(localStorage.getItem(`completionTimes_${userId}`) || '{}')
+  completionTimes[pollId] = new Date().toISOString()
+  localStorage.setItem(`completionTimes_${userId}`, JSON.stringify(completionTimes))
+}
+
 const now = () => new Date()
 
-// Global polls (All Participants)
-const globalPolls = computed(() =>
+// Computed properties for poll filtering
+const availableGlobalPolls = computed(() =>
   polls.value.filter(p =>
+    !completedPollIds.value.has(p.id) &&
     p.status !== 'Closed' &&
     p.visibility === 'All Participants' &&
     new Date(p.startDateTime) <= now()
   )
 )
 
-// Class-specific active polls
+const completedGlobalPolls = computed(() =>
+  polls.value.filter(p =>
+    completedPollIds.value.has(p.id) &&
+    p.visibility === 'All Participants'
+  )
+)
+
 const classActivePolls = computed(() => {
   if (!selectedClass.value) return []
   return polls.value.filter(p =>
+    !completedPollIds.value.has(p.id) &&
     p.status !== 'Closed' &&
     p.visibility === selectedClass.value.name &&
     new Date(p.startDateTime) <= now()
   )
 })
 
-// Class-specific upcoming polls
 const classUpcomingPolls = computed(() => {
   if (!selectedClass.value) return []
   return polls.value.filter(p =>
+    !completedPollIds.value.has(p.id) &&
     p.visibility === selectedClass.value.name &&
     new Date(p.startDateTime) > now()
+  )
+})
+
+const classCompletedPolls = computed(() => {
+  if (!selectedClass.value) return []
+  return polls.value.filter(p =>
+    completedPollIds.value.has(p.id) &&
+    p.visibility === selectedClass.value.name
   )
 })
 
@@ -308,6 +601,7 @@ const currentQuestion = computed(() =>
 
 function getActivePollsCount(className) {
   return polls.value.filter(p =>
+    !completedPollIds.value.has(p.id) &&
     p.status !== 'Closed' &&
     p.visibility === className &&
     new Date(p.startDateTime) <= now()
@@ -316,8 +610,16 @@ function getActivePollsCount(className) {
 
 function getUpcomingPollsCount(className) {
   return polls.value.filter(p =>
+    !completedPollIds.value.has(p.id) &&
     p.visibility === className &&
     new Date(p.startDateTime) > now()
+  ).length
+}
+
+function getCompletedPollsCount(className) {
+  return polls.value.filter(p =>
+    completedPollIds.value.has(p.id) &&
+    p.visibility === className
   ).length
 }
 
@@ -327,6 +629,12 @@ function selectClass(classItem) {
 
 function goBackToClasses() {
   selectedClass.value = null
+}
+
+function showSnackbar(message, color = 'success') {
+  snackbarText.value = message
+  snackbarColor.value = color
+  snackbar.value = true
 }
 
 function formatTime(dt) {
@@ -350,9 +658,14 @@ function getOptionValue(option) {
 }
 
 function openPoll(poll) {
+  if (completedPollIds.value.has(poll.id)) {
+    showSnackbar('This poll/quiz has already been completed and cannot be retaken.', 'warning')
+    return
+  }
+
   const startTime = new Date(poll.startDateTime)
   if (startTime > now()) {
-    alert(`This poll starts at ${formatTime(poll.startDateTime)}.`)
+    showSnackbar(`This poll starts at ${formatTime(poll.startDateTime)}.`, 'info')
     return
   }
 
@@ -438,45 +751,35 @@ function prevQuestion() {
   }
 }
 
+// Poll submission
 function submitPoll() {
   const user = homeService.getUserInfo()
   if (!selectedPoll.value.anonymous && !homeService.isAuthenticated()) {
-    alert('Authentication required for this poll. Please log in.')
+    showSnackbar('Authentication required for this poll. Please log in.', 'error')
     return
   }
 
   try {
     const responses = answers.value.map((answer, index) => {
       const question = questions.value[index]
-
       let optionId
 
-      if (question.type === 'Multiple Choice') {
+      if (question.type === 'Multiple Choice' || question.type === 'True/False') {
         if (typeof answer === 'number') {
           optionId = answer
         } else {
-          const selectedOption = question.options.find(opt => 
+          const selectedOption = question.options?.find(opt => 
             opt.text === answer || opt.id === answer
           )
           optionId = selectedOption ? selectedOption.id : null
         }
-      } else if (question.type === 'True/False') {
-        const selectedOption = question.options.find(opt => opt.text === answer)
-        optionId = selectedOption ? selectedOption.id : null
       } else {
-        const selectedOption = question.options.find(opt => 
-          opt.text === answer || opt.id === answer
-        )
-        optionId = selectedOption ? selectedOption.id : null
+        optionId = answer
       }
-
-      if (!optionId) {
-        throw new Error(`Invalid answer "${answer}" for question "${question.text}"`)
-      }
-
       return {
         questionId: question.id,
-        optionId: optionId
+        optionId: optionId,
+        answer: answer
       }
     })
 
@@ -484,32 +787,55 @@ function submitPoll() {
 
     homeService.submitPollResponse(selectedPoll.value.id, pollData)
       .then(() => {
-        selectedPoll.value.status = 'Finished'
+        saveCompletedPoll(selectedPoll.value.id)
+        saveCompletionTime(selectedPoll.value.id)
+        showSnackbar(`${selectedPoll.value.type || 'Poll'} submitted successfully! Thank you for your participation.`, 'success')
         closePoll()
       })
       .catch((error) => {
-        alert('Error submitting poll. Please try again.')
+        console.error('Submission error:', error)
+        showSnackbar('Error submitting poll. Please try again.', 'error')
       })
 
   } catch (error) {
-    alert('Error preparing poll data: ' + error.message)
+    console.error('Poll data preparation error:', error)
+    showSnackbar('Error preparing poll data: ' + error.message, 'error')
   }
-}
-
-function retakePoll(poll) {
-  poll.status = 'Active' 
-  openPoll(poll) 
 }
 </script>
 
 <style scoped>
+.welcome {
+  color: #1976d2;
+  font-weight: 300;
+}
+
 .class-card {
-  cursor: pointer;
   transition: transform 0.2s;
+  cursor: pointer;
 }
 
 .class-card:hover {
   transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.poll-card {
+  transition: transform 0.2s;
+  height: 100%;
+}
+
+.poll-card:hover {
+  transform: translateY(-1px);
+}
+
+.completed-poll {
+  opacity: 0.8;
+  border-left: 4px solid #4caf50;
+}
+
+.upcoming {
+  border-left: 4px solid #ff9800;
 }
 
 .center {
@@ -517,30 +843,99 @@ function retakePoll(poll) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
+  min-height: 200px;
+  text-align: center;
+}
+
+.timer-bar {
+  background: linear-gradient(45deg, #1976d2, #42a5f5);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .poll-section {
   margin-bottom: 2rem;
 }
 
+.poll-section h3 {
+  color: #424242;
+  margin-bottom: 1rem;
+  border-bottom: 2px solid #e0e0e0;
+  padding-bottom: 0.5rem;
+}
+
+.poll-section h4 {
+  color: #666;
+  margin-bottom: 1rem;
+}
+.v-card {
+  border-radius: 8px;
+}
+.v-radio-group .v-radio {
+  margin-bottom: 8px;
+}
+.v-overlay .v-progress-circular {
+  margin-bottom: 16px;
+}
+@media (max-width: 600px) {
+  .d-flex.justify-space-between {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  
+  .timer-bar {
+    margin-bottom: 1rem;
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .poll-card {
+  animation: fadeIn 0.3s ease-out;
+}
+.text-center .v-icon {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+.v-text-field {
   margin-bottom: 1rem;
 }
-
-.upcoming {
-  opacity: 0.7;
+.v-progress-linear {
+  border-radius: 4px;
+  overflow: hidden;
 }
-
-.timer-bar {
-  display: flex;
-  align-items: center;
-  margin-bottom: 1rem;
-  font-weight: bold;
+.v-card-actions {
+  padding: 16px;
 }
-
-.question-text {
-  font-size: 1.1em;
-  margin: 1rem 0;
+.v-chip {
+  font-weight: 500;
+}
+.v-btn + .v-btn {
+  margin-left: 8px;
+}
+.d-flex.align-center {
+  gap: 8px;
+}
+.v-btn:not(.v-btn--disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.text-body-2.grey--text {
+  font-weight: 500;
 }
 </style>
