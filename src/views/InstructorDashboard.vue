@@ -1362,80 +1362,144 @@ function removeQuestionOption(questionIndex, optionIndex) {
   }
 }
 
-// Results functions
 async function viewResults(poll) {
-  selectedPoll.value = poll
-  resultsDialog.value = true
-  loadingResults.value = true
-  startAutoRefresh()
-  try {
-    const results = await pollService.getPollResults(poll.id)
+    selectedPoll.value = poll
+    resultsDialog.value = true
+    loadingResults.value = true
+    startAutoRefresh()
+    
+    try {
+        const results = await pollService.getPollResults(poll.id)
+        console.log('Raw results from API:', results) // Debug log
 
-    if (!results || !results.questionResults || !Array.isArray(results.questionResults)) {
-      throw new Error('No valid questionResults found')
-    }
-
-    const totalResponses = results.totalResponses ||
-      (results.questionResults.length > 0 ? results.questionResults[0].totalResponses : 0)
-
-    pollResults.value = {
-      totalResponses: totalResponses,
-      type: results.type || poll.type || 'poll', // Include type
-      userScores: results.userScores || [], // Include user scores for quizzes
-      questions: results.questionResults.map(question => {
-        const options = question.options || question.results || []
-
-        return {
-          text: question.text || question.questionText || '',
-          totalResponses: question.totalResponses || 0,
-          options: Array.isArray(options) ? options.map(option => ({
-            text: option.text || option.optionText || option.answer || '',
-            count: option.count || option.responseCount || 0,
-            isCorrect: option.isCorrect || false // Include correct answer flag
-          })) : []
+        if (!results) {
+            throw new Error('No results returned from API')
         }
-      })
+
+        // Handle different possible response structures
+        let questionResults = results.questionResults || results.questions || []
+        let userScores = results.userScores || results.scores || []
+        let totalResponses = results.totalResponses || 0
+
+        // If questionResults is empty but we have other data, try to extract it
+        if (!Array.isArray(questionResults) || questionResults.length === 0) {
+            console.warn('No questionResults found, checking alternative structures')
+            questionResults = []
+        }
+
+        // Ensure userScores is properly formatted for quiz results
+        if (poll.type === 'quiz' && Array.isArray(userScores)) {
+            userScores = userScores.map((score, index) => ({
+                userName: score.userName || score.name || score.user_name || 'Unknown Student',
+                userEmail: score.userEmail || score.email || score.user_email || 'unknown@email.com',
+                score: score.score || score.correct_answers || 0,
+                totalQuestions: score.totalQuestions || score.total_questions || questionResults.length,
+                percentage: score.percentage || (score.total_questions > 0 ? 
+                    Math.round((score.score / score.total_questions) * 100) : 0),
+                rank: index + 1
+            }))
+        }
+
+        // Process question results with better error handling
+        const processedQuestions = questionResults.map((question, qIndex) => {
+            const options = question.options || question.results || question.answers || []
+            
+            return {
+                text: question.text || question.questionText || question.question || `Question ${qIndex + 1}`,
+                totalResponses: question.totalResponses || question.total_responses || 0,
+                options: Array.isArray(options) ? options.map((option, oIndex) => ({
+                    text: option.text || option.optionText || option.answer || option.option || `Option ${oIndex + 1}`,
+                    count: parseInt(option.count || option.responseCount || option.responses || 0),
+                    isCorrect: Boolean(option.isCorrect || option.is_correct || false)
+                })) : []
+            }
+        })
+
+        // Update total responses if not provided
+        if (totalResponses === 0 && processedQuestions.length > 0) {
+            totalResponses = Math.max(...processedQuestions.map(q => q.totalResponses || 0))
+        }
+
+        pollResults.value = {
+            totalResponses: totalResponses,
+            type: results.type || poll.type || 'poll',
+            userScores: userScores,
+            questions: processedQuestions
+        }
+
+        console.log('Processed poll results:', pollResults.value) // Debug log
+
+    } catch (err) {
+        console.error('Failed to load results:', err)
+        showError(`Failed to load results: ${err.message}`)
+        pollResults.value = {
+            totalResponses: 0,
+            type: poll.type || 'poll',
+            userScores: [],
+            questions: []
+        }
+    } finally {
+        loadingResults.value = false
     }
-  } catch (err) {
-    showError('Failed to load results')
-    pollResults.value = null
-  } finally {
-    loadingResults.value = false
-  }
 }
 
 function startAutoRefresh() {
-  stopAutoRefresh()
-  refreshInterval.value = setInterval(async () => {
-    if (!selectedPoll.value) return
-    try {
-      const results = await pollService.getPollResults(selectedPoll.value.id)
-      const totalResponses = results.totalResponses ||
-        (results.questionResults.length > 0 ? results.questionResults[0].totalResponses : 0)
+    stopAutoRefresh()
+    refreshInterval.value = setInterval(async () => {
+        if (!selectedPoll.value || loadingResults.value) return
+        
+        try {
+            const results = await pollService.getPollResults(selectedPoll.value.id)
+            
+            if (!results) return
 
-      pollResults.value = {
-        totalResponses,
-        type: results.type || selectedPoll.value.type || 'poll',
-        userScores: results.userScores || [],
-        questions: results.questionResults.map(question => {
-          const options = question.options || question.results || []
-          return {
-            text: question.text || question.questionText || '',
-            totalResponses: question.totalResponses || 0,
-            options: Array.isArray(options) ? options.map(option => ({
-              text: option.text || option.optionText || option.answer || '',
-              count: option.count || option.responseCount || 0,
-              isCorrect: option.isCorrect || false
-            })) : []
-          }
-        })
-      }
-    } catch (err) {
-      console.error('Failed to refresh results:', err)
-    }
-  }, 2000)
+            let questionResults = results.questionResults || results.questions || []
+            let userScores = results.userScores || results.scores || []
+            let totalResponses = results.totalResponses || 0
+
+            // Process userScores for quiz results
+            if (selectedPoll.value.type === 'quiz' && Array.isArray(userScores)) {
+                userScores = userScores.map((score, index) => ({
+                    userName: score.userName || score.name || score.user_name || 'Unknown Student',
+                    userEmail: score.userEmail || score.email || score.user_email || 'unknown@email.com',
+                    score: score.score || score.correct_answers || 0,
+                    totalQuestions: score.totalQuestions || score.total_questions || questionResults.length,
+                    percentage: score.percentage || (score.total_questions > 0 ? 
+                        Math.round((score.score / score.total_questions) * 100) : 0),
+                    rank: index + 1
+                }))
+            }
+
+            const processedQuestions = questionResults.map((question, qIndex) => {
+                const options = question.options || question.results || question.answers || []
+                
+                return {
+                    text: question.text || question.questionText || question.question || `Question ${qIndex + 1}`,
+                    totalResponses: question.totalResponses || question.total_responses || 0,
+                    options: Array.isArray(options) ? options.map((option, oIndex) => ({
+                        text: option.text || option.optionText || option.answer || option.option || `Option ${oIndex + 1}`,
+                        count: parseInt(option.count || option.responseCount || option.responses || 0),
+                        isCorrect: Boolean(option.isCorrect || option.is_correct || false)
+                    })) : []
+                }
+            })
+
+            if (totalResponses === 0 && processedQuestions.length > 0) {
+                totalResponses = Math.max(...processedQuestions.map(q => q.totalResponses || 0))
+            }
+            if (processedQuestions.length > 0 || userScores.length > 0) {
+                pollResults.value = {
+                    totalResponses: totalResponses,
+                    type: results.type || selectedPoll.value.type || 'poll',
+                    userScores: userScores,
+                    questions: processedQuestions
+                }
+            }
+        } catch (err) {
+            console.error('Failed to refresh results:', err)
+        }
+    }, 3000) 
 }
-
 function stopAutoRefresh() {
   if (refreshInterval.value) {
     clearInterval(refreshInterval.value)

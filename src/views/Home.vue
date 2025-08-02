@@ -741,61 +741,68 @@ async function handleSubmitAndNext() {
 }
 
 async function completePollAndClose() {
-  try {
-    console.log('Completing quiz...')
-    
-    // Mark as completed
-    await homeService.markPollAsCompleted(selectedPoll.value.id)
-    saveCompletedPoll(selectedPoll.value.id)
-    saveCompletionTime(selectedPoll.value.id)
-    showSnackbar(`${selectedPoll.value.type || 'Poll'} completed successfully!`, 'success')
-    closePoll()
-    await loadAllPolls()
-    
-  } catch (error) {
-    console.error('Error completing poll:', error)
-    showSnackbar('Error completing quiz.', 'error')
-  }
+    try {
+        console.log('Completing quiz...')
+
+        // Save final completion with user info to database
+        await homeService.markPollAsCompleted(selectedPoll.value.id)
+        
+        // Mark as completed locally
+        saveCompletedPoll(selectedPoll.value.id)
+        saveCompletionTime(selectedPoll.value.id)
+        
+        showSnackbar(`${selectedPoll.value.type || 'Poll'} completed successfully!`, 'success')
+        closePoll()
+        await loadAllPolls()
+
+    } catch (error) {
+        console.error('Error completing poll:', error)
+        showSnackbar('Error completing quiz. Your answers may still be saved.', 'warning')
+        // Still close and reload even if completion call fails
+        closePoll()
+        await loadAllPolls()
+    }
 }
 
 let isSubmittingAnswer = false
 async function submitCurrentAnswer() {
-  if (!currentAnswer.value || isSubmittingAnswer) return
-  
-  isSubmittingAnswer = true
-  const user = homeService.getUserInfo()
-  const userInfo = {
-    name: user?.firstName || user?.name || 'Anonymous',
-    email: user?.email,
-    id: user?.id
-  }
-  
-  try {
-    await homeService.submitQuestionAnswer(
-      selectedPoll.value.id,
-      currentQuestionIndex.value,
-      currentAnswer.value,
-      userInfo
-    )
-    
-    answerSentStatus.value = {
-      type: 'success',
-      message: `Answer submitted!`
+    if (!currentAnswer.value || isSubmittingAnswer) return
+
+    isSubmittingAnswer = true
+    const user = homeService.getUserInfo()
+    const userInfo = {
+        name: user?.firstName || user?.name || 'Anonymous',
+        email: user?.email,
+        id: user?.id
     }
-    
-    setTimeout(() => {
-      answerSentStatus.value = null
-    }, 1500)
-    
-  } catch (error) {
-    console.error('Error submitting answer:', error)
-    answerSentStatus.value = {
-      type: 'error',
-      message: 'Failed to submit answer.'
+
+    try {
+        // Updated call - now saves to database AND socket
+        await homeService.submitQuestionAnswer(
+            selectedPoll.value.id,
+            currentQuestionIndex.value,
+            currentAnswer.value,
+            userInfo
+        )
+
+        answerSentStatus.value = {
+            type: 'success',
+            message: `Answer submitted and saved!`
+        }
+
+        setTimeout(() => {
+            answerSentStatus.value = null
+        }, 1500)
+
+    } catch (error) {
+        console.error('Error submitting answer:', error)
+        answerSentStatus.value = {
+            type: 'error',
+            message: 'Failed to submit answer.'
+        }
+    } finally {
+        isSubmittingAnswer = false
     }
-  } finally {
-    isSubmittingAnswer = false
-  }
 }
 
 function nextQuestion() {
@@ -815,22 +822,26 @@ function nextQuestion() {
 }
 
 async function markPollAsCompleted() {
-  try {
-    if (currentAnswer.value && !answerSentStatus.value) {
-      await submitCurrentAnswer()
-      await new Promise(resolve => setTimeout(resolve, 500))
+    try {
+        // Submit final answer if exists
+        if (currentAnswer.value && !answerSentStatus.value) {
+            await submitCurrentAnswer()
+            await new Promise(resolve => setTimeout(resolve, 500))
+        }
+        
+        // Mark as completed with user info
+        await homeService.markPollAsCompleted(selectedPoll.value.id)
+        saveCompletedPoll(selectedPoll.value.id)
+        saveCompletionTime(selectedPoll.value.id)
+
+        showSnackbar(`${selectedPoll.value.type || 'Poll'} completed successfully!`, 'success')
+
+    } catch (error) {
+        console.error('Error completing poll:', error)
+        showSnackbar('Error completing poll. Your answers may still be saved.', 'warning')
     }
-    await homeService.markPollAsCompleted(selectedPoll.value.id)
-    saveCompletedPoll(selectedPoll.value.id)
-    saveCompletionTime(selectedPoll.value.id)
-    
-    showSnackbar(`${selectedPoll.value.type || 'Poll'} completed successfully!`, 'success')
-    
-  } catch (error) {
-    console.error('Error completing poll:', error)
-    showSnackbar('Error completing poll. Please try again.', 'error')
-  }
 }
+
 </script>
 
 <style scoped>

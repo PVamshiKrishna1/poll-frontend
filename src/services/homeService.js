@@ -50,16 +50,90 @@ export default {
             });
     },
 
-    // STUDENT FUNCTIONS - Socket Only for Real-time Experience
     async submitQuestionAnswer(pollId, questionIndex, answer, userInfo) {
         console.log(`[homeService] Submitting answer for poll ${pollId}, question ${questionIndex}:`, answer);
 
-        // Only use socket for students - real-time submission
-        socketService.connect();
-        socketService.submitStudentAnswer(pollId, questionIndex, answer);
+        try {
+            // 1. Save to database via HTTP API with user info
+            const token = localStorage.getItem("authToken");
+            const headers = {
+                'Content-Type': 'application/json'
+            };
 
-        console.log(`[homeService] Answer sent via socket for poll ${pollId}`);
-        return Promise.resolve({ success: true });
+            if (token) {
+                headers.Authorization = `Bearer ${token}`;
+            }
+
+            const payload = {
+                pollId: pollId,
+                questionIndex: questionIndex,
+                answer: answer,
+                userInfo: {
+                    name: userInfo?.name || userInfo?.firstName || 'Anonymous',
+                    email: userInfo?.email || null,
+                    id: userInfo?.id || null
+                },
+                timestamp: new Date().toISOString()
+            };
+
+            // Save individual answer to database
+            await apiClient.post(`/polls/${pollId}/answer`, payload, { headers });
+            console.log(`[homeService] Answer saved to database for poll ${pollId}`);
+
+            // 2. Also send via socket for real-time updates
+            socketService.connect();
+            socketService.submitStudentAnswer(pollId, questionIndex, answer);
+            console.log(`[homeService] Answer sent via socket for poll ${pollId}`);
+
+            return { success: true };
+        } catch (error) {
+            console.error(`[homeService] Error submitting answer:`, error);
+            // Still try socket if API fails
+            socketService.connect();
+            socketService.submitStudentAnswer(pollId, questionIndex, answer);
+            throw error;
+        }
+    },
+
+    async markPollAsCompleted(pollId) {
+        console.log(`[homeService] Marking poll ${pollId} as completed`);
+
+        const userInfo = this.getUserInfo();
+        const completionData = {
+            pollId,
+            userInfo: {
+                name: userInfo?.firstName || userInfo?.name || 'Anonymous',
+                email: userInfo?.email,
+                id: userInfo?.id
+            },
+            timestamp: new Date().toISOString()
+        };
+
+        try {
+            // 1. Save completion to database via HTTP API
+            const token = localStorage.getItem("authToken");
+            const headers = {
+                'Content-Type': 'application/json'
+            };
+
+            if (token) {
+                headers.Authorization = `Bearer ${token}`;
+            }
+
+            await apiClient.post(`/polls/${pollId}/complete`, completionData, { headers });
+            console.log(`[homeService] Poll completion saved to database for poll ${pollId}`);
+
+            // 2. Also emit via socket for real-time updates  
+            socketService.emit('poll_completed', completionData);
+            console.log(`[homeService] Poll completion sent via socket for poll ${pollId}`);
+
+            return { success: true };
+        } catch (error) {
+            console.error(`[homeService] Error marking poll as completed:`, error);
+            // Still try socket if API fails
+            socketService.emit('poll_completed', completionData);
+            throw error;
+        }
     },
 
     async markPollAsCompleted(pollId) {
