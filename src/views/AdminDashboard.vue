@@ -54,7 +54,7 @@
       </v-col>
     </v-row>
 
-    <v-dialog v-model="showDialog" max-width="1000px" persistent>
+    <v-dialog v-model="showDialog" fullscreen persistent>
       <v-card class="modal-card">
         <v-card-title class="modal-header">
           <div class="header-content">
@@ -65,71 +65,71 @@
             <v-icon color="white">mdi-close</v-icon>
           </v-btn>
         </v-card-title>
-        
+
         <v-divider></v-divider>
-        
+
         <v-card-text class="modal-content">
-         <v-data-table
-              v-if="dialogType === 'users'"
-              :headers="userHeaders"
-              :items="userList"
-              :loading="loading"
-              class="elevation-1"
-              :items-per-page="10"
-            >
-              <template v-slot:item.createdAt="{ item }">
-                <v-chip size="small" color="grey" variant="outlined">
-                  {{ formatDate(item.createdAt) }}
-                </v-chip>
-              </template>
-              
-              <template v-slot:item.subRole="{ item }">
-                <v-chip 
-                  size="small" 
-                  :color="getSubRoleColor(item.subRole)"
-                  variant="tonal"
+          <v-data-table
+            v-if="dialogType === 'users'"
+            :headers="userHeaders"
+            :items="userList"
+            :loading="loading"
+            class="elevation-1"
+            :items-per-page="10"
+          >
+            <template v-slot:item.createdAt="{ item }">
+              <v-chip size="small" color="grey" variant="outlined">
+                {{ formatDate(item.createdAt) }}
+              </v-chip>
+            </template>
+
+            <template v-slot:item.subRole="{ item }">
+              <v-chip
+                size="small"
+                :color="getSubRoleColor(item.subRole)"
+                variant="tonal"
+              >
+                {{ item.subRole || 'N/A' }}
+              </v-chip>
+            </template>
+
+            <template v-slot:item.email="{ item }">
+              <span class="text-primary">{{ item.email }}</span>
+            </template>
+
+            <template v-slot:item.enrolledClassesCount="{ item }">
+              <div v-if="item.enrolledClasses && item.enrolledClasses.length > 0">
+                <v-chip
+                  v-for="(classItem, index) in item.enrolledClasses"
+                  :key="index"
+                  size="x-small"
+                  color="primary"
+                  variant="outlined"
+                  class="ma-1"
                 >
-                  {{ item.subRole || 'N/A' }}
+                  {{ classItem.name }}
                 </v-chip>
-              </template>
-              
-              <template v-slot:item.email="{ item }">
-                <span class="text-primary">{{ item.email }}</span>
-              </template>
-
-              <template v-slot:item.enrolledClassesCount="{ item }">
-                <div v-if="item.enrolledClasses && item.enrolledClasses.length > 0">
-                  <v-chip 
-                    v-for="(classItem, index) in item.enrolledClasses" 
-                    :key="index"
-                    size="x-small" 
-                    color="primary" 
-                    variant="outlined"
-                    class="ma-1"
-                  >
-                    {{ classItem.name }}
-                  </v-chip>
-                  <div class="text-caption grey--text">
-                    ({{ item.enrolledClasses.length }} total)
-                  </div>
+                <div class="text-caption grey--text">
+                  ({{ item.enrolledClasses.length }} total)
                 </div>
-                <div v-else class="text-caption grey--text">
-                  No classes
-                </div>
-              </template>
+              </div>
+              <div v-else class="text-caption grey--text">
+                No classes
+              </div>
+            </template>
 
-              <template v-slot:item.actions="{ item }">
-                <v-btn icon size="small" @click="editUser(item)">
-                  <v-icon>mdi-pencil</v-icon>
-                </v-btn>
-                <v-btn icon size="small" color="primary" @click="showUserClasses(item)" v-if="item.role === 'Student'">
-                  <v-icon>mdi-account-group</v-icon>
-                </v-btn>
-                <v-btn icon size="small" color="error" @click="deleteUser(item.id)">
-                  <v-icon>mdi-delete</v-icon>
-                </v-btn>
-              </template>
-            </v-data-table>
+            <template v-slot:item.actions="{ item }">
+              <v-btn icon size="small" @click="editUser(item)">
+                <v-icon>mdi-pencil</v-icon>
+              </v-btn>
+              <v-btn icon size="small" color="primary" @click="showUserClasses(item)" v-if="item.role === 'Student'">
+                <v-icon>mdi-account-group</v-icon>
+              </v-btn>
+              <v-btn icon size="small" color="error" @click="deleteUser(item.id)">
+                <v-icon>mdi-delete</v-icon>
+              </v-btn>
+            </template>
+          </v-data-table>
 
           <v-data-table
             v-if="dialogType === 'polls'"
@@ -142,7 +142,7 @@
             <template v-slot:item.startDateTime="{ item }">
               {{ formatDateTime(item.startDateTime) }}
             </template>
-            
+
             <template v-slot:item.visibility="{ item }">
               <v-chip size="small" color="info" variant="outlined">
                 {{ item.visibility }}
@@ -162,49 +162,49 @@
             </template>
           </v-data-table>
           <v-data-table
-                  v-if="dialogType === 'classes'"
-                  :headers="classHeaders"
-                  :items="classList"
-                  :loading="loading"
-                  class="elevation-1"
-                  :items-per-page="10"
-                >
-                  <template v-slot:item.studentCount="{ item }">
-                    {{ item.students?.length || 0 }}
-                  </template>
+            v-if="dialogType === 'classes'"
+            :headers="classHeaders"
+            :items="classList"
+            :loading="loading"
+            class="elevation-1"
+            :items-per-page="10"
+          >
+            <template v-slot:item.studentCount="{ item }">
+              {{ item.students?.length || 0 }}
+            </template>
 
-                    <template v-slot:item.createdAt="{ item }">
-                    {{ formatDate(item.createdAt) }}
-                  </template>
+            <template v-slot:item.createdAt="{ item }">
+              {{ formatDate(item.createdAt) }}
+            </template>
 
-                  <template v-slot:item.actions="{ item }">
-                    <v-btn icon size="small" @click="editClass(item)">
-                      <v-icon>mdi-pencil</v-icon>
-                    </v-btn>
-                    <v-btn icon size="small" color="error" @click="deleteClass(item.id)">
-                      <v-icon>mdi-delete</v-icon>
-                    </v-btn>
-                  </template>
-                </v-data-table>
+            <template v-slot:item.actions="{ item }">
+              <v-btn icon size="small" @click="editClass(item)">
+                <v-icon>mdi-pencil</v-icon>
+              </v-btn>
+              <v-btn icon size="small" color="error" @click="deleteClass(item.id)">
+                <v-icon>mdi-delete</v-icon>
+              </v-btn>
+            </template>
+          </v-data-table>
         </v-card-text>
       </v-card>
     </v-dialog>
 
     <v-dialog v-model="showEditUserDialog" max-width="500px">
-  <v-card>
-    <v-card-title>Edit User</v-card-title>
-    <v-card-text>
-      <v-text-field v-model="editingUser.firstName" label="First Name" outlined></v-text-field>
-      <v-text-field v-model="editingUser.lastName" label="Last Name" outlined></v-text-field>
-      <v-text-field v-model="editingUser.subRole" label="Student Type (e.g., Freshman, Graduate)" outlined></v-text-field>
-    </v-card-text>
-    <v-card-actions>
-      <v-spacer></v-spacer>
-      <v-btn @click="showEditUserDialog = false">Cancel</v-btn>
-      <v-btn color="primary" @click="saveUserEdit">Save</v-btn>
-    </v-card-actions>
-  </v-card>
-</v-dialog>
+      <v-card>
+        <v-card-title>Edit User</v-card-title>
+        <v-card-text>
+          <v-text-field v-model="editingUser.firstName" label="First Name" outlined></v-text-field>
+          <v-text-field v-model="editingUser.lastName" label="Last Name" outlined></v-text-field>
+          <v-text-field v-model="editingUser.subRole" label="Student Type (e.g., Freshman, Graduate)" outlined></v-text-field>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn @click="showEditUserDialog = false">Cancel</v-btn>
+          <v-btn color="primary" @click="saveUserEdit">Save</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-dialog v-model="showCreatePollDialog" max-width="600px">
       <v-card>
@@ -230,7 +230,7 @@
           <v-checkbox v-model="newPoll.anonymous" label="Anonymous Poll"></v-checkbox>
           <v-text-field v-model="newPoll.startDate" label="Start Date" type="date" outlined required></v-text-field>
           <v-text-field v-model="newPoll.startTime" label="Start Time" type="time" outlined required></v-text-field>
-          
+
           <h4 class="mt-4">Questions</h4>
           <div v-for="(question, qIndex) in newPoll.questions" :key="qIndex" class="mb-4 pa-3 border rounded">
             <v-text-field v-model="question.text" :label="`Question ${qIndex + 1}`" outlined dense required></v-text-field>
@@ -504,7 +504,6 @@
   </v-container>
 </template>
 
-
 <script setup>
 import { ref, onMounted, computed, watch } from "vue";
 import Snackbar from "../components/Snackbar.vue";
@@ -563,17 +562,31 @@ const editingClass = ref({});
 
 
 
-const userHeaders = ref([
-  { title: 'ID', key: 'id' },
-  { title: 'First Name', key: 'firstName' },
-  { title: 'Last Name', key: 'lastName' },
-  { title: 'Email', key: 'email' },
-  { title: 'Enrolled Classes', key: 'enrolledClassesCount' },
-  { title: 'Student Type', key: 'subRole' },
-  { title: 'Created Date', key: 'createdAt' },
-  { title: 'Actions', key: 'actions', sortable: false }
-]);
+const userHeaders = computed(() => {
+  const baseHeaders = [
+    { title: 'ID', key: 'id' },
+    { title: 'First Name', key: 'firstName' },
+    { title: 'Last Name', key: 'lastName' },
+    { title: 'Email', key: 'email' }
+  ];
 
+  if (selectedRole.value === 'Student') {
+    return [
+      ...baseHeaders,
+      { title: 'Enrolled Classes', key: 'enrolledClassesCount' },
+      { title: 'Student Type', key: 'subRole' },
+      { title: 'Created Date', key: 'createdAt' },
+      { title: 'Actions', key: 'actions', sortable: false }
+    ];
+  } else {
+    // For Instructors
+    return [
+      ...baseHeaders,
+      { title: 'Created Date', key: 'createdAt' },
+      { title: 'Actions', key: 'actions', sortable: false }
+    ];
+  }
+});
 const pollHeaders = ref([
   { title: 'Title', key: 'title' },
   { title: 'Created By', key: 'createdBy' },
@@ -1049,7 +1062,7 @@ function getSubRoleColor(subRole) {
 }
 
 .modal-card {
-  border-radius: 12px;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -1061,6 +1074,7 @@ function getSubRoleColor(subRole) {
   align-items: center;
   justify-content: space-between;
   font-size: 1.5rem;
+  flex-shrink: 0; 
 }
 
 .header-content {
@@ -1076,6 +1090,8 @@ function getSubRoleColor(subRole) {
 .modal-content {
   padding: 24px;
   background-color: #f8f9fa;
+  flex-grow: 1; 
+  overflow-y: auto; 
 }
 
 .v-data-table {
