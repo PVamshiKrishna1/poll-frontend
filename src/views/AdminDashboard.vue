@@ -213,11 +213,13 @@
           <v-text-field v-model="newPoll.title" label="Poll Title" outlined required></v-text-field>
           <v-textarea v-model="newPoll.description" label="Description" outlined></v-textarea>
           <v-select
-            v-model="newPoll.visibility"
-            :items="['All Participants', 'Specific Classes']"
-            label="Visibility"
-            outlined
-          ></v-select>
+              v-model="newPoll.classId"
+              :items="[{id: null, name: 'All Participants'}, ...allClasses]"
+              item-title="name"
+              item-value="id"
+              label="Visibility"
+              outlined
+            ></v-select>
           <v-select
             v-if="newPoll.visibility === 'Specific Classes'"
             v-model="newPoll.classId"
@@ -276,11 +278,13 @@
           <v-text-field v-model="editingPoll.title" label="Poll Title" outlined></v-text-field>
           <v-textarea v-model="editingPoll.description" label="Description" outlined></v-textarea>
           <v-select
-            v-model="editingPoll.visibility"
-            :items="['All Participants', 'Specific Classes']"
-            label="Visibility"
-            outlined
-          ></v-select>
+              v-model="editingPoll.classId"
+              :items="[{id: null, name: 'All Participants'}, ...allClasses]"
+              item-title="name"
+              item-value="id"
+              label="Visibility"
+              outlined
+            ></v-select>
           <v-select
             v-if="editingPoll.visibility === 'Specific Classes'"
             v-model="editingPoll.classId"
@@ -535,11 +539,11 @@ const showEditUserDialog = ref(false);
 const editingUser = ref({});
 
 const showCreatePollDialog = ref(false);
+
 const newPoll = ref({
   title: '',
   description: '',
-  visibility: 'All Participants',
-  classId: null,
+  classId: null, 
   anonymous: false,
   startDate: '',
   startTime: '',
@@ -792,6 +796,8 @@ async function showAllPolls() {
   loading.value = true;
   
   try {
+    const polls = await adminService.getAllPolls();
+    pollList.value = polls;
   } catch (error) {
     snackbar.value?.showMessage("Could not load polls", "error");
     pollList.value = [];
@@ -808,6 +814,7 @@ async function createPoll() {
       ...newPoll.value,
       createdBy: currentUser ? currentUser.email : 'admin@example.com',
       startDateTime: `${newPoll.value.startDate}T${newPoll.value.startTime}:00`,
+      visibility: newPoll.value.classId ? 'Specific Classes' : 'All Participants',
       questions: newPoll.value.questions.map(q => ({
         ...q,
         options: q.type === 'Multiple Choice' ? q.options.filter(o => o.text.trim() !== '') : []
@@ -817,7 +824,7 @@ async function createPoll() {
     snackbar.value?.showMessage("Poll created successfully", "success");
     showCreatePollDialog.value = false;
     newPoll.value = {
-      title: '', description: '', visibility: 'All Participants', classId: null, anonymous: false,
+      title: '', description: '', classId: null, anonymous: false,
       startDate: '', startTime: '', questions: [{ text: '', type: 'Multiple Choice', options: [{ text: '' }, { text: '' }] }]
     };
     await loadAllPolls();
@@ -860,25 +867,49 @@ function editPoll(poll) {
 async function savePollEdit() {
   loading.value = true;
   try {
+    // Create a clean payload with proper structure
     const pollPayload = {
-      ...editingPoll.value,
+      id: editingPoll.value.id,
+      title: editingPoll.value.title,
+      description: editingPoll.value.description,
       startDateTime: `${editingPoll.value.startDate}T${editingPoll.value.startTime}:00`,
-      questions: editingPoll.value.questions.map(q => ({
-        ...q,
-        options: q.type === 'Multiple Choice' ? q.options.filter(o => o.text.trim() !== '') : []
+      visibility: editingPoll.value.classId ? 'Specific Classes' : 'All Participants',
+      classId: editingPoll.value.classId,
+      anonymous: editingPoll.value.anonymous,
+      type: editingPoll.value.type || 'poll',
+      // Ensure questions are properly structured
+      questions: editingPoll.value.questions.map((q, index) => ({
+        id: q.id, // Keep existing question ID if it exists
+        text: q.text,
+        type: q.type,
+        order: index,
+        options: q.type === 'Multiple Choice' ? 
+          q.options.filter(o => o.text && o.text.trim() !== '').map((opt, optIndex) => ({
+            id: opt.id, // Keep existing option ID if it exists
+            text: opt.text.trim(),
+            order: optIndex
+          })) : []
       }))
     };
-    await pollService.updatePoll(editingPoll.value.id, pollPayload);
+    
+    console.log('Saving poll with payload:', pollPayload);
+    
+    await adminService.updatePoll(editingPoll.value.id, pollPayload);
     snackbar.value?.showMessage("Poll updated successfully", "success");
     showEditPollDialog.value = false;
     await loadAllPolls();
+    if (dialogType.value === 'polls' && showDialog.value) {
+      const polls = await adminService.getAllPolls();
+      pollList.value = polls;
+    }
+    
   } catch (error) {
+    console.error('Error updating poll:', error);
     snackbar.value?.showMessage(`Could not update poll: ${error.message}`, "error");
   } finally {
     loading.value = false;
   }
 }
-
 function addQuestionEdit() {
   editingPoll.value.questions.push({ text: '', type: 'Multiple Choice', options: [{ text: '' }, { text: '' }] });
 }
