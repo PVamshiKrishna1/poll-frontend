@@ -198,15 +198,19 @@
                 </v-card-text>
                 <v-card-actions>
                   <v-btn small outlined @click="editPoll(poll, i)">
+                    <v-icon small left>mdi-pencil</v-icon>
                     Edit
                   </v-btn>
                   <v-btn small outlined color="error" @click="deletePoll(poll.id, i)">
+                    <v-icon small left>mdi-delete</v-icon>
                     Delete
                   </v-btn>
                   <v-btn small outlined color="grey" @click="archivePoll(poll.id, i)">
+                    <v-icon small left>mdi-archive</v-icon>
                     Archive
                   </v-btn>
                   <v-btn small outlined color="success" @click="viewResults(poll)">
+                    <v-icon small left>mdi-chart-bar</v-icon>
                     Results
                   </v-btn>
                 </v-card-actions>
@@ -236,6 +240,7 @@
                 </v-card-text>
                 <v-card-actions>
                   <v-btn small outlined color="success" @click="viewResults(poll)">
+                    <v-icon small left>mdi-chart-bar</v-icon>
                     View Results
                   </v-btn>
                 </v-card-actions>
@@ -476,7 +481,7 @@
                   >
                     <template v-slot:append>
                       <v-btn icon @click="addOption" :disabled="!newOption.trim()">
-                        Add
+                        <v-icon>mdi-plus</v-icon>
                       </v-btn>
                     </template>
                   </v-text-field>
@@ -530,6 +535,7 @@
                   :disabled="!canAddQuestion"
                   class="mt-2"
                 >
+                  <v-icon left>mdi-plus</v-icon>
                   Add Question
                 </v-btn>
               </v-card>
@@ -572,10 +578,11 @@
                               class="mr-2"
                             ></v-text-field>
                             <v-btn icon small @click="removeQuestionOption(i, j)" color="error">
-                              Delete
+                              <v-icon small>mdi-delete</v-icon>
                             </v-btn>
                           </div>
                           <v-btn small outlined @click="addQuestionOption(i)">
+                            <v-icon small left>mdi-plus</v-icon>
                             Add Option
                           </v-btn>
 
@@ -596,12 +603,14 @@
                         <!-- True/False Correct Answer for Quiz -->
                         <div v-if="q.type === 'True/False' && currentPoll.type === 'quiz'" class="mt-3">
                           <v-select
-                            v-model="q.correctAnswer"
-                            :items="trueFalseOptions"
-                            label="Correct Answer"
-                            outlined
-                            dense
-                          ></v-select>
+                              v-model="q.correctAnswerIndex"
+                              :items="getCorrectAnswerOptions(q.options)"
+                              item-text="text"
+                              item-value="value"
+                              label="Select Correct Answer"
+                              outlined
+                              dense
+                            ></v-select>
                         </div>
                       </div>
 
@@ -630,7 +639,7 @@
                         @click="editingQuestion = -1"
                         color="success"
                       >
-                        Save
+                        <v-icon small>mdi-check</v-icon>
                       </v-btn>
                       <v-btn
                         v-else
@@ -639,10 +648,10 @@
                         @click="editingQuestion = i"
                         color="primary"
                       >
-                        Edit
+                        <v-icon small>mdi-pencil</v-icon>
                       </v-btn>
                       <v-btn icon small @click="removeQuestion(i)" color="error">
-                        Delete
+                        <v-icon small>mdi-delete</v-icon>
                       </v-btn>
                     </div>
                   </div>
@@ -777,15 +786,22 @@ const visibilityOptions = computed(() => ['All Participants', ...classNames.valu
 const activePolls = computed(() => polls.value.filter(p => p.status !== 'Closed'))
 const archivedPolls = computed(() => polls.value.filter(p => p.status === 'Closed'))
 
-// Helper function to get correct answer options for dropdowns
 function getCorrectAnswerOptions(options) {
   if (!options || !Array.isArray(options)) return []
-  return options.map((opt, idx) => ({ 
-    text: `${String.fromCharCode(65 + idx)}. ${opt}`, 
-    value: idx 
-  }))
+  
+  return options.map((opt, idx) => {
+    // Handle both string and object formats
+    let optionText = opt
+    if (typeof opt === 'object' && opt !== null) {
+      optionText = opt.text || opt.option || opt.answer || String(opt)
+    }
+    
+    return { 
+      text: `${String.fromCharCode(65 + idx)}. ${optionText}`, 
+      value: idx 
+    }
+  })
 }
-
 // Helper function to check if an option is correct in generated poll preview
 function isCorrectOption(question, optionIndex, optionText) {
   if (question.type === 'Multiple Choice') {
@@ -1008,6 +1024,8 @@ async function loadPolls() {
   }
 }
 
+
+
 // Load minimal class data for dropdown
 async function loadClassNames() {
   try {
@@ -1021,45 +1039,84 @@ async function loadClassNames() {
 
 
 function normalizeQuestions(poll) {
-  return poll.questions.map(q => {
-    const options = (q.options || []).map(opt =>
-      typeof opt === 'string' ? opt : opt.text || ''
-    )
+  if (!poll.questions || !Array.isArray(poll.questions)) {
+    return []
+  }
 
-    let correctAnswerIndex = q.correctAnswerIndex
-    let correctAnswer = q.correctAnswer
+  return poll.questions.map(q => {
+    // First, normalize options - handle both string and object formats
+    let options = []
+    if (Array.isArray(q.options)) {
+      options = q.options.map(opt => {
+        if (typeof opt === 'string') {
+          return opt
+        } else if (typeof opt === 'object' && opt !== null) {
+          // Handle different object structures from backend
+          return opt.text || opt.option || opt.answer || opt.optionText || String(opt)
+        }
+        return String(opt)
+      })
+    }
+
+    // For True/False questions, ensure we have the right options
+    if (q.type === 'True/False' && options.length === 0) {
+      options = ['True', 'False']
+    }
+
+    let correctAnswerIndex = null
+    let correctAnswer = null
 
     if (poll.type === 'quiz') {
       if (q.type === 'Multiple Choice') {
-        // Ensure correctAnswerIndex is properly set
-        if (correctAnswerIndex !== undefined && correctAnswerIndex !== null && correctAnswerIndex >= 0) {
-          // correctAnswerIndex is already valid, keep it
-          correctAnswer = options[correctAnswerIndex] || correctAnswer
-        } else if (typeof correctAnswer === 'string' && options.includes(correctAnswer)) {
-          // Find index from correctAnswer text
-          correctAnswerIndex = options.indexOf(correctAnswer)
-        } else if (q.correct_answer_index !== undefined) {
-          // Fallback to snake_case version (backend compatibility)
+        // Try multiple possible fields for correct answer index
+        if (typeof q.correctAnswerIndex === 'number' && q.correctAnswerIndex >= 0) {
+          correctAnswerIndex = q.correctAnswerIndex
+        } else if (typeof q.correct_answer_index === 'number' && q.correct_answer_index >= 0) {
           correctAnswerIndex = q.correct_answer_index
-          correctAnswer = options[correctAnswerIndex] || correctAnswer
+        } else if (typeof q.correctAnswer === 'string' && options.includes(q.correctAnswer)) {
+          correctAnswerIndex = options.indexOf(q.correctAnswer)
+        } else if (typeof q.correct_answer === 'string' && options.includes(q.correct_answer)) {
+          correctAnswerIndex = options.indexOf(q.correct_answer)
         }
-      } else if (q.type === 'True/False') {
-        // Ensure correctAnswer is properly set for True/False
-        if (correctAnswer === undefined || correctAnswer === null) {
-          if (q.correct_answer) {
-            correctAnswer = q.correct_answer
+        // Handle object format from backend API
+        else if (typeof q.correctAnswer === 'object' && q.correctAnswer !== null) {
+          if (typeof q.correctAnswer.value === 'number') {
+            correctAnswerIndex = q.correctAnswer.value
+          } else if (typeof q.correctAnswer.text === 'string') {
+            correctAnswerIndex = options.indexOf(q.correctAnswer.text)
           }
         }
-        // Ensure it's a valid True/False value
-        if (correctAnswer !== 'True' && correctAnswer !== 'False') {
-          correctAnswer = null // Reset if invalid
+
+        // Set correctAnswer text for consistency
+        if (correctAnswerIndex !== null && correctAnswerIndex >= 0 && correctAnswerIndex < options.length) {
+          correctAnswer = options[correctAnswerIndex]
+        }
+      } else if (q.type === 'True/False') {
+        // Try multiple possible fields for True/False correct answer
+        if (q.correctAnswer === 'True' || q.correctAnswer === 'False') {
+          correctAnswer = q.correctAnswer
+        } else if (q.correct_answer === 'True' || q.correct_answer === 'False') {
+          correctAnswer = q.correct_answer
+        } else if (typeof q.correctAnswer === 'boolean') {
+          correctAnswer = q.correctAnswer ? 'True' : 'False'
+        } else if (typeof q.correct_answer === 'boolean') {
+          correctAnswer = q.correct_answer ? 'True' : 'False'
+        }
+        // Handle object format from backend API
+        else if (typeof q.correctAnswer === 'object' && q.correctAnswer !== null) {
+          if (q.correctAnswer.text === 'True' || q.correctAnswer.text === 'False') {
+            correctAnswer = q.correctAnswer.text
+          } else if (typeof q.correctAnswer.value === 'boolean') {
+            correctAnswer = q.correctAnswer.value ? 'True' : 'False'
+          }
         }
       }
     }
 
     return {
-      ...q,
-      options,
+      text: q.text || q.questionText || q.question || '',
+      type: q.type || 'Multiple Choice',
+      options: options,
       correctAnswerIndex: correctAnswerIndex,
       correctAnswer: correctAnswer
     }
@@ -1107,18 +1164,31 @@ async function savePoll() {
 
   saving.value = true
   try {
-    // Prepare poll data for saving
+    // Prepare poll data for saving with proper datetime handling
     const pollData = {
       ...currentPoll.value,
-      questions: currentPoll.value.questions.map(q => ({
-        ...q,
-        // Ensure correct answer data is included
-        correctAnswerIndex: q.correctAnswerIndex,
-        correctAnswer: q.correctAnswer,
-        // Include snake_case versions for backend compatibility
-        correct_answer_index: q.correctAnswerIndex,
-        correct_answer: q.correctAnswer
-      }))
+      questions: currentPoll.value.questions.map(q => {
+        const questionData = {
+          text: q.text,
+          type: q.type,
+          options: [...(q.options || [])]
+        }
+
+        // Include correct answer data for quizzes
+        if (currentPoll.value.type === 'quiz') {
+          if (q.type === 'Multiple Choice' && typeof q.correctAnswerIndex === 'number') {
+            questionData.correctAnswerIndex = q.correctAnswerIndex
+            questionData.correct_answer_index = q.correctAnswerIndex // Backend compatibility
+            questionData.correctAnswer = q.options[q.correctAnswerIndex]
+            questionData.correct_answer = q.options[q.correctAnswerIndex]
+          } else if (q.type === 'True/False' && q.correctAnswer) {
+            questionData.correctAnswer = q.correctAnswer
+            questionData.correct_answer = q.correctAnswer // Backend compatibility
+          }
+        }
+
+        return questionData
+      })
     }
 
     if (editIndex.value >= 0) {
@@ -1139,7 +1209,6 @@ async function savePoll() {
   }
 }
 
-// Update the canSavePoll computed property for better validation:
 const canSavePoll = computed(() => {
   if (!currentPoll.value.title || !currentPoll.value.questions || currentPoll.value.questions.length === 0) {
     return false
@@ -1147,38 +1216,44 @@ const canSavePoll = computed(() => {
   
   // For quizzes, validate that all questions have correct answers
   if (currentPoll.value.type === 'quiz') {
-    return currentPoll.value.questions.every(q => {
+    const isValid = currentPoll.value.questions.every(q => {
+      console.log(`Validating question: "${q.text}"`, {
+        type: q.type,
+        correctAnswerIndex: q.correctAnswerIndex,
+        correctAnswer: q.correctAnswer,
+        optionsLength: q.options?.length
+      })
+      
       if (q.type === 'Multiple Choice') {
-        return typeof q.correctAnswerIndex === 'number' && 
-               q.correctAnswerIndex >= 0 && 
-               q.correctAnswerIndex < (q.options?.length || 0)
+        const isValidIndex = typeof q.correctAnswerIndex === 'number' && 
+                           q.correctAnswerIndex >= 0 && 
+                           q.correctAnswerIndex < (q.options?.length || 0)
+        console.log('Multiple choice validation:', isValidIndex)
+        return isValidIndex
       }
       if (q.type === 'True/False') {
-        return q.correctAnswer === 'True' || q.correctAnswer === 'False'
+        const isValidAnswer = q.correctAnswer === 'True' || q.correctAnswer === 'False'
+        console.log('True/False validation:', isValidAnswer)
+        return isValidAnswer
       }
       return true
     })
+    
+    console.log('Overall quiz validation:', isValid)
+    return isValid
   }
   
   return true
 })
 
-// Add this debug computed property to help troubleshoot:
-const debugQuestions = computed(() => {
-  return currentPoll.value.questions.map((q, idx) => ({
-    index: idx,
-    text: q.text,
-    type: q.type,
-    correctAnswerIndex: q.correctAnswerIndex,
-    correctAnswer: q.correctAnswer,
-    hasCorrectAnswer: currentPoll.value.type === 'quiz' ? (
-      q.type === 'Multiple Choice' ? 
-        (typeof q.correctAnswerIndex === 'number' && q.correctAnswerIndex >= 0) :
-        (q.correctAnswer === 'True' || q.correctAnswer === 'False')
-    ) : true
-  }))
-})
 
+function debugCorrectAnswerDropdown(question) {
+  console.log('Question for dropdown:', question)
+  console.log('Options:', question.options)
+  console.log('Current correctAnswerIndex:', question.correctAnswerIndex)
+  console.log('Dropdown options:', getCorrectAnswerOptions(question.options))
+  return getCorrectAnswerOptions(question.options)
+}
 
 async function deletePoll(id) {
   const poll = polls.value.find(p => p.id === id)
@@ -1212,13 +1287,25 @@ function editPoll(poll, idx) {
   if (!poll) return
 
   editIndex.value = idx
-  editingQuestion.value = -1 // Reset editing state
+  editingQuestion.value = -1
   
-  // Deep clone the poll to avoid modifying original
+  // Create a deep clone to avoid modifying original
   const clonedPoll = JSON.parse(JSON.stringify(poll))
 
-  // Normalize questions with proper correct answer handling
-  clonedPoll.questions = normalizeQuestions(clonedPoll)
+  // Parse startDateTime to get date and time components
+  let startDate = ''
+  let startTime = ''
+  
+  if (clonedPoll.startDateTime) {
+    const dateTime = new Date(clonedPoll.startDateTime)
+    if (!isNaN(dateTime.getTime())) {
+      startDate = dateTime.toISOString().split('T')[0]
+      startTime = dateTime.toTimeString().split(' ')[0].substring(0, 5)
+    }
+  }
+
+  // Normalize questions with improved handling
+  const normalizedQuestions = normalizeQuestions(clonedPoll)
 
   // Set the current poll with all necessary fields
   currentPoll.value = {
@@ -1228,15 +1315,15 @@ function editPoll(poll, idx) {
     type: clonedPoll.type || 'poll',
     visibility: clonedPoll.visibility || 'All Participants',
     password: clonedPoll.password || '',
-    startDate: clonedPoll.startDate || '',
-    startTime: clonedPoll.startTime || '',
+    startDate: startDate,
+    startTime: startTime,
     startDateTime: clonedPoll.startDateTime || '',
     timePerQuestion: clonedPoll.timePerQuestion || 30,
     anonymous: clonedPoll.anonymous || false,
-    questions: clonedPoll.questions || []
+    questions: normalizedQuestions
   }
 
-  console.log('Editing poll with questions:', currentPoll.value.questions) // Debug log
+  console.log('Editing poll - normalized questions:', normalizedQuestions)
   
   dialog.value = true
 }
@@ -1500,6 +1587,7 @@ function startAutoRefresh() {
         }
     }, 3000) 
 }
+
 function stopAutoRefresh() {
   if (refreshInterval.value) {
     clearInterval(refreshInterval.value)
