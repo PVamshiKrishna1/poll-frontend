@@ -192,7 +192,7 @@
 
     <v-dialog v-model="showEditUserDialog" max-width="500px">
       <v-card>
-        <v-card-title>Edit User</v-card-title>
+        <v-card-title>Edit Instructors Name</v-card-title>
         <v-card-text>
           <v-text-field v-model="editingUser.firstName" label="First Name" outlined></v-text-field>
           <v-text-field v-model="editingUser.lastName" label="Last Name" outlined></v-text-field>
