@@ -196,8 +196,7 @@
         <v-card-text>
           <v-text-field v-model="editingUser.firstName" label="First Name" outlined></v-text-field>
           <v-text-field v-model="editingUser.lastName" label="Last Name" outlined></v-text-field>
-          <v-text-field v-model="editingUser.subRole" label="Student Type (e.g., Freshman, Graduate)" outlined></v-text-field>
-        </v-card-text>
+           </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn @click="showEditUserDialog = false">Cancel</v-btn>
@@ -867,7 +866,6 @@ function editPoll(poll) {
 async function savePollEdit() {
   loading.value = true;
   try {
-    // Create a clean payload with proper structure
     const pollPayload = {
       id: editingPoll.value.id,
       title: editingPoll.value.title,
@@ -877,15 +875,14 @@ async function savePollEdit() {
       classId: editingPoll.value.classId,
       anonymous: editingPoll.value.anonymous,
       type: editingPoll.value.type || 'poll',
-      // Ensure questions are properly structured
       questions: editingPoll.value.questions.map((q, index) => ({
-        id: q.id, // Keep existing question ID if it exists
+        id: q.id, 
         text: q.text,
         type: q.type,
         order: index,
         options: q.type === 'Multiple Choice' ? 
           q.options.filter(o => o.text && o.text.trim() !== '').map((opt, optIndex) => ({
-            id: opt.id, // Keep existing option ID if it exists
+            id: opt.id, 
             text: opt.text.trim(),
             order: optIndex
           })) : []
