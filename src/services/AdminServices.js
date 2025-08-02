@@ -306,6 +306,23 @@ export default {
       });
   },
 
+  removeStudentFromClass(classId, userId) {
+    if (!classId || !userId) {
+      return Promise.reject(new Error('Class ID and user ID are required'));
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .delete(`/admin/classes/${classId}/members/${userId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .catch(error => {
+        throw new Error(`Failed to remove student from class: ${error.response?.data?.message || error.message}`);
+      });
+  },
+
   getUserClasses(userId) {
     if (!userId) {
       return Promise.reject(new Error('User ID is required'));

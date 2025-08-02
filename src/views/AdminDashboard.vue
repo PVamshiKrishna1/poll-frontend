@@ -140,65 +140,56 @@
               </v-btn>
             </template>
           </v-data-table>
-
           <v-data-table
-            v-if="dialogType === 'classes'"
-            :headers="classHeaders"
-            :items="classList"
-            :loading="loading"
-            class="elevation-1"
-            :items-per-page="10"
-          >
-            <template v-slot:item.studentCount="{ item }">
-              <v-chip size="small" color="success">
-                {{ item.students?.length || 0 }} students
-              </v-chip>
-            </template>
+                  v-if="dialogType === 'classes'"
+                  :headers="classHeaders"
+                  :items="classList"
+                  :loading="loading"
+                  class="elevation-1"
+                  :items-per-page="10"
+                >
+                  <template v-slot:item.studentCount="{ item }">
+                    {{ item.students?.length || 0 }}
+                  </template>
 
-            <template v-slot:item.actions="{ item }">
-              <v-btn icon size="small" @click="editClass(item)">
-                <v-icon>mdi-pencil</v-icon>
-              </v-btn>
-              <v-btn icon size="small" color="primary" @click="viewClassStudents(item)">
-                <v-icon>mdi-account-multiple</v-icon>
-              </v-btn>
-              <v-btn icon size="small" color="error" @click="deleteClass(item.id)">
-                <v-icon>mdi-delete</v-icon>
-              </v-btn>
-            </template>
-          </v-data-table>
+                    <template v-slot:item.createdAt="{ item }">
+                    {{ formatDate(item.createdAt) }}
+                  </template>
+
+                  <template v-slot:item.actions="{ item }">
+                    <v-btn icon size="small" @click="editClass(item)">
+                      <v-icon>mdi-pencil</v-icon>
+                    </v-btn>
+                    <v-btn icon size="small" color="error" @click="deleteClass(item.id)">
+                      <v-icon>mdi-delete</v-icon>
+                    </v-btn>
+                  </template>
+                </v-data-table>
         </v-card-text>
       </v-card>
     </v-dialog>
 
     <v-dialog v-model="showEditUserDialog" max-width="500px">
-      <v-card>
-        <v-card-title>Edit User</v-card-title>
-        <v-card-text>
-          <v-text-field v-model="editingUser.firstName" label="First Name" outlined></v-text-field>
-          <v-text-field v-model="editingUser.lastName" label="Last Name" outlined></v-text-field>
-          <v-text-field v-model="editingUser.email" label="Email" outlined type="email"></v-text-field>
-          <v-select
-            v-model="editingUser.role"
-            :items="['Student', 'Instructor', 'Admin']"
-            label="Role"
-            outlined
-          ></v-select>
-          <v-text-field v-if="editingUser.role === 'Student'" v-model="editingUser.subRole" label="Student Type (e.g., Freshman, Graduate)" outlined></v-text-field>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn @click="showEditUserDialog = false">Cancel</v-btn>
-          <v-btn color="primary" @click="saveUserEdit">Save</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+  <v-card>
+    <v-card-title>Edit User</v-card-title>
+    <v-card-text>
+      <v-text-field v-model="editingUser.firstName" label="First Name" outlined></v-text-field>
+      <v-text-field v-model="editingUser.lastName" label="Last Name" outlined></v-text-field>
+      <v-text-field v-model="editingUser.subRole" label="Student Type (e.g., Freshman, Graduate)" outlined></v-text-field>
+    </v-card-text>
+    <v-card-actions>
+      <v-spacer></v-spacer>
+      <v-btn @click="showEditUserDialog = false">Cancel</v-btn>
+      <v-btn color="primary" @click="saveUserEdit">Save</v-btn>
+    </v-card-actions>
+  </v-card>
+</v-dialog>
 
     <v-dialog v-model="showCreatePollDialog" max-width="600px">
       <v-card>
         <v-card-title>Create New Poll</v-card-title>
         <v-card-text>
-          <v-text-field v-model="newPoll.title" label="Poll Title" outlined></v-text-field>
+          <v-text-field v-model="newPoll.title" label="Poll Title" outlined required></v-text-field>
           <v-textarea v-model="newPoll.description" label="Description" outlined></v-textarea>
           <v-select
             v-model="newPoll.visibility"
@@ -216,12 +207,12 @@
             outlined
           ></v-select>
           <v-checkbox v-model="newPoll.anonymous" label="Anonymous Poll"></v-checkbox>
-          <v-text-field v-model="newPoll.startDate" label="Start Date" type="date" outlined></v-text-field>
-          <v-text-field v-model="newPoll.startTime" label="Start Time" type="time" outlined></v-text-field>
+          <v-text-field v-model="newPoll.startDate" label="Start Date" type="date" outlined required></v-text-field>
+          <v-text-field v-model="newPoll.startTime" label="Start Time" type="time" outlined required></v-text-field>
           
           <h4 class="mt-4">Questions</h4>
           <div v-for="(question, qIndex) in newPoll.questions" :key="qIndex" class="mb-4 pa-3 border rounded">
-            <v-text-field v-model="question.text" :label="`Question ${qIndex + 1}`" outlined dense></v-text-field>
+            <v-text-field v-model="question.text" :label="`Question ${qIndex + 1}`" outlined dense required></v-text-field>
             <v-select
               v-model="question.type"
               :items="['Multiple Choice', 'True/False', 'Short Answer']"
@@ -238,21 +229,21 @@
                 class="mb-1"
               >
                 <template v-slot:append-inner>
-                  <v-btn icon size="small" @click="removeOption(qIndex, oIndex)">
+                  <v-btn icon size="small" @click="removeOption(qIndex, oIndex)" :disabled="question.options.length <= 2">
                     <v-icon>mdi-minus-circle</v-icon>
                   </v-btn>
                 </template>
               </v-text-field>
               <v-btn small color="secondary" @click="addOption(qIndex)">Add Option</v-btn>
             </div>
-            <v-btn small color="error" class="mt-2" @click="removeQuestion(qIndex)">Remove Question</v-btn>
+            <v-btn small color="error" class="mt-2" @click="removeQuestion(qIndex)" :disabled="newPoll.questions.length <= 1">Remove Question</v-btn>
           </div>
           <v-btn color="primary" @click="addQuestion">Add Question</v-btn>
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn @click="showCreatePollDialog = false">Cancel</v-btn>
-          <v-btn color="success" @click="createPoll">Create</v-btn>
+          <v-btn color="success" @click="createPoll" :disabled="!canCreatePoll">Create</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -359,12 +350,12 @@
       <v-card>
         <v-card-title>Create New Class</v-card-title>
         <v-card-text>
-          <v-text-field v-model="newClass.name" label="Class Name" outlined></v-text-field>
+          <v-text-field v-model="newClass.name" label="Class Name" outlined required></v-text-field>
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn @click="showCreateClassDialog = false">Cancel</v-btn>
-          <v-btn color="info" @click="createClass">Create</v-btn>
+          <v-btn color="info" @click="createClass" :disabled="!newClass.name.trim()">Create</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -492,6 +483,7 @@
   </v-container>
 </template>
 
+
 <script setup>
 import { ref, onMounted, computed, watch } from "vue";
 import Snackbar from "../components/Snackbar.vue";
@@ -548,18 +540,14 @@ const newClass = ref({ name: '' });
 const showEditClassDialog = ref(false);
 const editingClass = ref({});
 
-const showViewClassStudentsDialog = ref(false);
-const selectedClass = ref(null);
-const selectedClassStudents = ref([]);
-const availableStudents = ref([]);
-const selectedStudentsToAdd = ref([]);
+
 
 const userHeaders = ref([
   { title: 'ID', key: 'id' },
   { title: 'First Name', key: 'firstName' },
   { title: 'Last Name', key: 'lastName' },
   { title: 'Email', key: 'email' },
-  { title: 'Role', key: 'role' },
+  { title: 'Enrolled Classes', key: 'enrolledClassesCount' },
   { title: 'Student Type', key: 'subRole' },
   { title: 'Created Date', key: 'createdAt' },
   { title: 'Actions', key: 'actions', sortable: false }
@@ -575,7 +563,7 @@ const pollHeaders = ref([
 
 const classHeaders = ref([
   { title: 'Class Name', key: 'name' },
-  { title: 'Students', key: 'studentCount' },
+  { title: 'Total Students', key: 'studentCount' },
   { title: 'Created', key: 'createdAt' },
   { title: 'Actions', key: 'actions', sortable: false }
 ]);
@@ -701,15 +689,17 @@ async function deleteUser(userId) {
   }
 }
 
-async function showUserClasses(user) {
-  selectedUser.value = user;
-  showUserClassesDialog.value = true;
+async function removeStudentFromClass(classId, userId) {
+  if (!confirm('Are you sure you want to remove this student from this class?')) return;
   loading.value = true;
   try {
-    userClasses.value = await adminService.getUserClasses(user.id);
+    await adminService.removeStudentFromClass(classId, userId);
+    snackbar.value?.showMessage("Student removed from class successfully", "success");
+    if (showUserClassesDialog.value && selectedUser.value?.id === userId) {
+      await showUserClasses(selectedUser.value);
+    }
   } catch (error) {
-    snackbar.value?.showMessage("Could not load user classes", "error");
-    userClasses.value = [];
+    snackbar.value?.showMessage(`Could not remove student from class: ${error.message}`, "error");
   } finally {
     loading.value = false;
   }
@@ -728,13 +718,28 @@ async function addSelectedClassesToUser() {
     snackbar.value?.showMessage(`User added to selected classes!`, "success");
     selectedClassesForUser.value = [];
     await showUserClasses(selectedUser.value);
-    await loadAllClasses();
   } catch (error) {
     snackbar.value?.showMessage(`Could not add user to classes: ${error.message}`, "error");
   } finally {
     loading.value = false;
   }
 }
+
+async function showUserClasses(user) {
+  selectedUser.value = user;
+  showUserClassesDialog.value = true;
+  loading.value = true;
+  try {
+    userClasses.value = await adminService.getUserClasses(user.id);
+  } catch (error) {
+    snackbar.value?.showMessage("Could not load user classes", "error");
+    userClasses.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+
 
 async function showAllPolls() {
   dialogType.value = 'polls';
@@ -899,6 +904,8 @@ async function showAllClasses() {
   loading.value = true;
   
   try {
+    const classes = await adminService.getAllClasses();
+    classList.value = classes;
   } catch (error) {
     snackbar.value?.showMessage("Could not load classes", "error");
     classList.value = [];
@@ -956,65 +963,11 @@ async function deleteClass(classId) {
   }
 }
 
-async function viewClassStudents(cls) {
-  selectedClass.value = cls;
-  showViewClassStudentsDialog.value = true;
-  loading.value = true;
-  try {
-    selectedClassStudents.value = await classService.getClassMembers(cls.id);
-    availableStudents.value = await classService.getAvailableStudents(cls.id);
-    selectedStudentsToAdd.value = [];
-  } catch (error) {
-    snackbar.value?.showMessage("Could not load class students", "error");
-    selectedClassStudents.value = [];
-    availableStudents.value = [];
-  } finally {
-    loading.value = false;
-  }
-}
 
-async function addSelectedStudentsToClass() {
-  if (!selectedClass.value || selectedStudentsToAdd.value.length === 0) {
-    snackbar.value?.showMessage("Please select at least one student to add.", "warning");
-    return;
-  }
-  loading.value = true;
-  try {
-    const studentEmails = availableStudents.value
-      .filter(student => selectedStudentsToAdd.value.includes(student.id))
-      .map(student => student.email);
 
-    await classService.addMultipleStudentsToClass(selectedClass.value.id, studentEmails);
-    snackbar.value?.showMessage("Students added to class successfully!", "success");
-    selectedStudentsToAdd.value = [];
-    await viewClassStudents(selectedClass.value);
-    await loadAllClasses();
-  } catch (error) {
-    snackbar.value?.showMessage(`Could not add students to class: ${error.message}`, "error");
-  } finally {
-    loading.value = false;
-  }
-}
 
-async function removeStudentFromClass(classId, userId) {
-  if (!confirm('Are you sure you want to remove this student from this class?')) return;
-  loading.value = true;
-  try {
-    await classService.removeStudentFromClass(classId, userId);
-    snackbar.value?.showMessage("Student removed from class successfully", "success");
-    if (showViewClassStudentsDialog.value && selectedClass.value?.id === classId) {
-      await viewClassStudents(selectedClass.value);
-    }
-    if (showUserClassesDialog.value && selectedUser.value?.id === userId) {
-      await showUserClasses(selectedUser.value);
-    }
-    await loadAllClasses();
-  } catch (error) {
-    snackbar.value?.showMessage(`Could not remove student from class: ${error.message}`, "error");
-  } finally {
-    loading.value = false;
-  }
-}
+
+
 
 function formatDate(dateString) {
   return adminService.formatDate(dateString);
