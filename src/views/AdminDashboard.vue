@@ -70,45 +70,66 @@
         
         <v-card-text class="modal-content">
           <v-data-table
-            v-if="dialogType === 'users'"
-            :headers="userHeaders"
-            :items="userList"
-            :loading="loading"
-            class="elevation-1"
-            :items-per-page="10"
-          >
-            <template v-slot:item.createdAt="{ item }">
-              <v-chip size="small" color="grey" variant="outlined">
-                {{ formatDate(item.createdAt) }}
-              </v-chip>
-            </template>
-            
-            <template v-slot:item.subRole="{ item }">
-              <v-chip 
-                size="small" 
-                :color="getSubRoleColor(item.subRole)"
-                variant="tonal"
-              >
-                {{ item.subRole || 'N/A' }}
-              </v-chip>
-            </template>
-            
-            <template v-slot:item.email="{ item }">
-              <span class="text-primary">{{ item.email }}</span>
-            </template>
+  v-if="dialogType === 'users'"
+  :headers="userHeaders"
+  :items="userList"
+  :loading="loading"
+  class="elevation-1"
+  :items-per-page="10"
+>
+  <template v-slot:item.createdAt="{ item }">
+    <v-chip size="small" color="grey" variant="outlined">
+      {{ formatDate(item.createdAt) }}
+    </v-chip>
+  </template>
+  
+  <template v-slot:item.subRole="{ item }">
+    <v-chip 
+      size="small" 
+      :color="getSubRoleColor(item.subRole)"
+      variant="tonal"
+    >
+      {{ item.subRole || 'N/A' }}
+    </v-chip>
+  </template>
+  
+  <template v-slot:item.email="{ item }">
+    <span class="text-primary">{{ item.email }}</span>
+  </template>
 
-            <template v-slot:item.actions="{ item }">
-              <v-btn icon size="small" @click="editUser(item)">
-                <v-icon>mdi-pencil</v-icon>
-              </v-btn>
-              <v-btn icon size="small" color="primary" @click="showUserClasses(item)" v-if="item.role === 'Student'">
-                <v-icon>mdi-account-group</v-icon>
-              </v-btn>
-              <v-btn icon size="small" color="error" @click="deleteUser(item.id)">
-                <v-icon>mdi-delete</v-icon>
-              </v-btn>
-            </template>
-          </v-data-table>
+  <template v-slot:item.enrolledClassesCount="{ item }">
+    <div v-if="item.enrolledClasses && item.enrolledClasses.length > 0">
+      <v-chip 
+        v-for="(classItem, index) in item.enrolledClasses" 
+        :key="index"
+        size="x-small" 
+        color="primary" 
+        variant="outlined"
+        class="ma-1"
+      >
+        {{ classItem.name }}
+      </v-chip>
+      <div class="text-caption grey--text">
+        ({{ item.enrolledClasses.length }} total)
+      </div>
+    </div>
+    <div v-else class="text-caption grey--text">
+      No classes
+    </div>
+  </template>
+
+  <template v-slot:item.actions="{ item }">
+    <v-btn icon size="small" @click="editUser(item)">
+      <v-icon>mdi-pencil</v-icon>
+    </v-btn>
+    <v-btn icon size="small" color="primary" @click="showUserClasses(item)" v-if="item.role === 'Student'">
+      <v-icon>mdi-account-group</v-icon>
+    </v-btn>
+    <v-btn icon size="small" color="error" @click="deleteUser(item.id)">
+      <v-icon>mdi-delete</v-icon>
+    </v-btn>
+  </template>
+</v-data-table>
 
           <v-data-table
             v-if="dialogType === 'polls'"
@@ -642,6 +663,18 @@ async function showUsers(role) {
   
   try {
     const users = await adminService.fetchUsersByRole(role);
+    
+    
+    if (role === 'Student') {
+      for (const user of users) {
+        try {
+          user.enrolledClasses = await adminService.getUserClasses(user.id);
+        } catch (error) {
+          user.enrolledClasses = [];
+        }
+      }
+    }
+    
     userList.value = users;
   } catch (error) {
     snackbar.value?.showMessage(`Could not load ${role.toLowerCase()} users`, "error");
@@ -650,7 +683,6 @@ async function showUsers(role) {
     loading.value = false;
   }
 }
-
 function editUser(user) {
   editingUser.value = { ...user };
   showEditUserDialog.value = true;
