@@ -709,14 +709,13 @@ import classService from '../services/ClassServices'
 const router = useRouter()
 const drawer = ref(false)
 
-// Navigation function with router
 function navigateTo(view) {
   drawer.value = false
   
   if (view === 'class-management') {
-    router.push({ name: 'classManagement' }) // Adjust route name as needed
+    router.push({ name: 'classManagement' })
   }
-  // Current view is poll-quiz, no navigation needed
+  
 }
 
 // Poll-related reactive variables
@@ -733,7 +732,6 @@ const resultsDialog = ref(false)
 const selectedPoll = ref(null)
 const pollResults = ref(null)
 const loadingResults = ref(false)
-const refreshInterval = ref(null)
 const editingQuestion = ref(-1)
 
 // AI-related reactive variables
@@ -742,16 +740,12 @@ const aiDialog = ref(false)
 const aiInput = ref('')
 const aiLoading = ref(false)
 const generatedPoll = ref(null)
-const aiType = ref('poll') // Track AI generation type
-
-// Classes for dropdown (minimal class data needed)
+const aiType = ref('poll') 
 const classes = ref([])
-
-// Initialize reactive variables properly
 const currentPoll = ref({
   title: '',
   description: '',
-  type: 'poll', // Default type
+  type: 'poll', 
   visibility: 'All Participants',
   password: '',
   startDate: '',
@@ -766,12 +760,11 @@ const newQuestion = ref({
   text: '', 
   type: '', 
   options: [],
-  correctAnswerIndex: null, // For quiz multiple choice
-  correctAnswer: null // For quiz true/false
+  correctAnswerIndex: null, 
+  correctAnswer: null 
 })
 const newOption = ref('')
 
-// Fixed dropdown options arrays
 const typeOptions = [
   { title: "Poll (Opinion/Preference)", value: "poll" },
   { title: "Quiz (Knowledge Test)", value: "quiz" }
@@ -790,7 +783,6 @@ function getCorrectAnswerOptions(options) {
   if (!options || !Array.isArray(options)) return []
   
   return options.map((opt, idx) => {
-    // Handle both string and object formats
     let optionText = opt
     if (typeof opt === 'object' && opt !== null) {
       optionText = opt.text || opt.option || opt.answer || String(opt)
@@ -802,7 +794,6 @@ function getCorrectAnswerOptions(options) {
     }
   })
 }
-// Helper function to check if an option is correct in generated poll preview
 function isCorrectOption(question, optionIndex, optionText) {
   if (question.type === 'Multiple Choice') {
     return question.correctAnswerIndex === optionIndex
@@ -813,7 +804,7 @@ function isCorrectOption(question, optionIndex, optionText) {
   return false
 }
 
-// Helper function to check if an option is correct in question display
+
 function isCorrectQuestionOption(question, optionIndex, optionText) {
   if (question.type === 'Multiple Choice') {
     return question.correctAnswerIndex === optionIndex
@@ -830,12 +821,10 @@ const canAddQuestion = computed(() => {
   
   if (newQuestion.value.type === 'Multiple Choice') {
     if (!newQuestion.value.options || newQuestion.value.options.length < 2) return false
-    // For quiz, require correct answer
     if (currentPoll.value.type === 'quiz' && newQuestion.value.correctAnswerIndex === null) return false
   }
   
   if (newQuestion.value.type === 'True/False') {
-    // For quiz, require correct answer
     if (currentPoll.value.type === 'quiz' && !newQuestion.value.correctAnswer) return false
   }
   
@@ -886,23 +875,18 @@ async function generatePoll() {
     const data = await pollService.generatePollWithAI(aiInput.value.trim(), aiType.value)
 
     if (data.success && data.poll) {
-      // Ensure the generated poll has the correct structure
       const poll = data.poll
-      
-      // Process questions to ensure correct answer data is properly set
       if (poll.questions && Array.isArray(poll.questions)) {
         poll.questions = poll.questions.map(q => {
           const question = { ...q }
           
-          // For True/False questions, ensure options array exists
           if (question.type === 'True/False' && (!question.options || question.options.length === 0)) {
             question.options = ['True', 'False']
           }
           
-          // Ensure correct answer data is properly formatted
           if (poll.type === 'quiz') {
             if (question.type === 'Multiple Choice' && question.correctAnswerIndex === undefined) {
-              // Try to find correct answer from other fields
+       
               if (question.correctAnswer !== undefined) {
                 const correctIndex = question.options?.indexOf(question.correctAnswer)
                 if (correctIndex >= 0) {
@@ -939,7 +923,6 @@ async function regeneratePoll() {
     const data = await pollService.generatePollWithAI(aiInput.value.trim(), aiType.value)
 
     if (data.success && data.poll) {
-      // Apply same processing as generatePoll
       const poll = data.poll
       
       if (poll.questions && Array.isArray(poll.questions)) {
@@ -984,7 +967,7 @@ function useGeneratedPoll() {
   currentPoll.value = {
     title: generatedPoll.value.title,
     description: generatedPoll.value.description,
-    type: generatedPoll.value.type, // Use generated type
+    type: generatedPoll.value.type, 
     visibility: 'All Participants',
     password: '',
     startDateTime: '',
@@ -994,8 +977,8 @@ function useGeneratedPoll() {
       text: q.text,
       type: q.type,
       options: [...(q.options || [])],
-      correctAnswerIndex: q.correctAnswerIndex, // Include correct answer data
-      correctAnswer: q.correctAnswer // Include correct answer data
+      correctAnswerIndex: q.correctAnswerIndex, 
+      correctAnswer: q.correctAnswer 
     }))
   }
 
@@ -1006,16 +989,14 @@ function useGeneratedPoll() {
   showSuccess(`AI-generated ${generatedPoll.value.type} loaded! You can now review and modify before saving.`)
 }
 
-// Poll CRUD functions
 async function loadPolls() {
   loading.value = true
   try {
     const user = JSON.parse(localStorage.getItem('user'))
     const res = await pollService.getPollsByUser(user.email)
-    // Ensure all polls have a type field for backward compatibility
     polls.value = res.map(poll => ({
       ...poll,
-      type: poll.type || 'poll' // Default to poll if type is missing
+      type: poll.type || 'poll' 
     }))
   } catch (err) {
     showError('Failed to load polls')
@@ -1024,16 +1005,12 @@ async function loadPolls() {
   }
 }
 
-
-
-// Load minimal class data for dropdown
 async function loadClassNames() {
   try {
     const classData = await classService.getClasses()
     classes.value = classData
   } catch (err) {
     console.error('Failed to load class names:', err)
-    // Don't show error for this as it's not critical
   }
 }
 
@@ -1044,21 +1021,17 @@ function normalizeQuestions(poll) {
   }
 
   return poll.questions.map(q => {
-    // First, normalize options - handle both string and object formats
     let options = []
     if (Array.isArray(q.options)) {
       options = q.options.map(opt => {
         if (typeof opt === 'string') {
           return opt
         } else if (typeof opt === 'object' && opt !== null) {
-          // Handle different object structures from backend
           return opt.text || opt.option || opt.answer || opt.optionText || String(opt)
         }
         return String(opt)
       })
     }
-
-    // For True/False questions, ensure we have the right options
     if (q.type === 'True/False' && options.length === 0) {
       options = ['True', 'False']
     }
@@ -1068,7 +1041,6 @@ function normalizeQuestions(poll) {
 
     if (poll.type === 'quiz') {
       if (q.type === 'Multiple Choice') {
-        // Try multiple possible fields for correct answer index
         if (typeof q.correctAnswerIndex === 'number' && q.correctAnswerIndex >= 0) {
           correctAnswerIndex = q.correctAnswerIndex
         } else if (typeof q.correct_answer_index === 'number' && q.correct_answer_index >= 0) {
@@ -1078,7 +1050,6 @@ function normalizeQuestions(poll) {
         } else if (typeof q.correct_answer === 'string' && options.includes(q.correct_answer)) {
           correctAnswerIndex = options.indexOf(q.correct_answer)
         }
-        // Handle object format from backend API
         else if (typeof q.correctAnswer === 'object' && q.correctAnswer !== null) {
           if (typeof q.correctAnswer.value === 'number') {
             correctAnswerIndex = q.correctAnswer.value
@@ -1087,12 +1058,10 @@ function normalizeQuestions(poll) {
           }
         }
 
-        // Set correctAnswer text for consistency
         if (correctAnswerIndex !== null && correctAnswerIndex >= 0 && correctAnswerIndex < options.length) {
           correctAnswer = options[correctAnswerIndex]
         }
       } else if (q.type === 'True/False') {
-        // Try multiple possible fields for True/False correct answer
         if (q.correctAnswer === 'True' || q.correctAnswer === 'False') {
           correctAnswer = q.correctAnswer
         } else if (q.correct_answer === 'True' || q.correct_answer === 'False') {
@@ -1102,7 +1071,6 @@ function normalizeQuestions(poll) {
         } else if (typeof q.correct_answer === 'boolean') {
           correctAnswer = q.correct_answer ? 'True' : 'False'
         }
-        // Handle object format from backend API
         else if (typeof q.correctAnswer === 'object' && q.correctAnswer !== null) {
           if (q.correctAnswer.text === 'True' || q.correctAnswer.text === 'False') {
             correctAnswer = q.correctAnswer.text
@@ -1129,7 +1097,6 @@ function openDialog(poll = null, idx = -1) {
   editingQuestion.value = -1
 
   if (poll) {
-    // Use editPoll function for consistency
     editPoll(poll, idx)
     return
   }
@@ -1164,7 +1131,6 @@ async function savePoll() {
 
   saving.value = true
   try {
-    // Prepare poll data for saving with proper datetime handling
     const pollData = {
       ...currentPoll.value,
       questions: currentPoll.value.questions.map(q => {
@@ -1174,16 +1140,15 @@ async function savePoll() {
           options: [...(q.options || [])]
         }
 
-        // Include correct answer data for quizzes
         if (currentPoll.value.type === 'quiz') {
           if (q.type === 'Multiple Choice' && typeof q.correctAnswerIndex === 'number') {
             questionData.correctAnswerIndex = q.correctAnswerIndex
-            questionData.correct_answer_index = q.correctAnswerIndex // Backend compatibility
+            questionData.correct_answer_index = q.correctAnswerIndex 
             questionData.correctAnswer = q.options[q.correctAnswerIndex]
             questionData.correct_answer = q.options[q.correctAnswerIndex]
           } else if (q.type === 'True/False' && q.correctAnswer) {
             questionData.correctAnswer = q.correctAnswer
-            questionData.correct_answer = q.correctAnswer // Backend compatibility
+            questionData.correct_answer = q.correctAnswer 
           }
         }
 
@@ -1213,8 +1178,6 @@ const canSavePoll = computed(() => {
   if (!currentPoll.value.title || !currentPoll.value.questions || currentPoll.value.questions.length === 0) {
     return false
   }
-  
-  // For quizzes, validate that all questions have correct answers
   if (currentPoll.value.type === 'quiz') {
     const isValid = currentPoll.value.questions.every(q => {
       console.log(`Validating question: "${q.text}"`, {
@@ -1247,14 +1210,6 @@ const canSavePoll = computed(() => {
 })
 
 
-function debugCorrectAnswerDropdown(question) {
-  console.log('Question for dropdown:', question)
-  console.log('Options:', question.options)
-  console.log('Current correctAnswerIndex:', question.correctAnswerIndex)
-  console.log('Dropdown options:', getCorrectAnswerOptions(question.options))
-  return getCorrectAnswerOptions(question.options)
-}
-
 async function deletePoll(id) {
   const poll = polls.value.find(p => p.id === id)
   const type = poll?.type === 'quiz' ? 'quiz' : 'poll'
@@ -1285,14 +1240,9 @@ async function archivePoll(id) {
 
 function editPoll(poll, idx) {
   if (!poll) return
-
   editIndex.value = idx
   editingQuestion.value = -1
-  
-  // Create a deep clone to avoid modifying original
   const clonedPoll = JSON.parse(JSON.stringify(poll))
-
-  // Parse startDateTime to get date and time components
   let startDate = ''
   let startTime = ''
   
@@ -1304,10 +1254,7 @@ function editPoll(poll, idx) {
     }
   }
 
-  // Normalize questions with improved handling
   const normalizedQuestions = normalizeQuestions(clonedPoll)
-
-  // Set the current poll with all necessary fields
   currentPoll.value = {
     id: clonedPoll.id,
     title: clonedPoll.title || '',
@@ -1335,7 +1282,7 @@ function closeDialog() {
   Object.assign(currentPoll.value, {
     title: '',
     description: '',
-    type: 'poll', // Reset to default
+    type: 'poll', 
     visibility: 'All Participants',
     password: '',
     startDateTime: '',
@@ -1360,7 +1307,6 @@ function removeOption(i) {
   if (!newQuestion.value.options) return
   
   newQuestion.value.options.splice(i, 1)
-  // Reset correct answer if it was the removed option
   if (newQuestion.value.correctAnswerIndex === i) {
     newQuestion.value.correctAnswerIndex = null
   } else if (newQuestion.value.correctAnswerIndex > i) {
@@ -1404,8 +1350,6 @@ function addQuestion() {
     type: newQuestion.value.type,
     options: [...(newQuestion.value.options || [])]
   }
-
-  // For True/False questions, ensure options are set
   if (questionData.type === 'True/False' && (!questionData.options || questionData.options.length === 0)) {
     questionData.options = ['True', 'False']
   }
@@ -1418,10 +1362,7 @@ function addQuestion() {
       questionData.correctAnswer = newQuestion.value.correctAnswer
     }
   }
-
   currentPoll.value.questions.push(questionData)
-  
-  // Reset form
   resetNewQuestion()
 }
 
@@ -1441,7 +1382,6 @@ function removeQuestionOption(questionIndex, optionIndex) {
   const question = currentPoll.value.questions[questionIndex]
   question.options.splice(optionIndex, 1)
   
-  // Reset correct answer if it was the removed option
   if (question.correctAnswerIndex === optionIndex) {
     question.correctAnswerIndex = null
   } else if (question.correctAnswerIndex > optionIndex) {
@@ -1453,153 +1393,108 @@ async function viewResults(poll) {
     selectedPoll.value = poll
     resultsDialog.value = true
     loadingResults.value = true
-    startAutoRefresh()
-    
+
+    // Load the initial results (API)
     try {
         const results = await pollService.getPollResults(poll.id)
-        console.log('Raw results from API:', results) // Debug log
-
-        if (!results) {
-            throw new Error('No results returned from API')
-        }
-
-        // Handle different possible response structures
-        let questionResults = results.questionResults || results.questions || []
-        let userScores = results.userScores || results.scores || []
-        let totalResponses = results.totalResponses || 0
-
-        // If questionResults is empty but we have other data, try to extract it
-        if (!Array.isArray(questionResults) || questionResults.length === 0) {
-            console.warn('No questionResults found, checking alternative structures')
-            questionResults = []
-        }
-
-        // Ensure userScores is properly formatted for quiz results
-        if (poll.type === 'quiz' && Array.isArray(userScores)) {
-            userScores = userScores.map((score, index) => ({
-                userName: score.userName || score.name || score.user_name || 'Unknown Student',
-                userEmail: score.userEmail || score.email || score.user_email || 'unknown@email.com',
-                score: score.score || score.correct_answers || 0,
-                totalQuestions: score.totalQuestions || score.total_questions || questionResults.length,
-                percentage: score.percentage || (score.total_questions > 0 ? 
-                    Math.round((score.score / score.total_questions) * 100) : 0),
-                rank: index + 1
-            }))
-        }
-
-        // Process question results with better error handling
-        const processedQuestions = questionResults.map((question, qIndex) => {
-            const options = question.options || question.results || question.answers || []
-            
-            return {
-                text: question.text || question.questionText || question.question || `Question ${qIndex + 1}`,
-                totalResponses: question.totalResponses || question.total_responses || 0,
-                options: Array.isArray(options) ? options.map((option, oIndex) => ({
-                    text: option.text || option.optionText || option.answer || option.option || `Option ${oIndex + 1}`,
-                    count: parseInt(option.count || option.responseCount || option.responses || 0),
-                    isCorrect: Boolean(option.isCorrect || option.is_correct || false)
-                })) : []
-            }
-        })
-
-        // Update total responses if not provided
-        if (totalResponses === 0 && processedQuestions.length > 0) {
-            totalResponses = Math.max(...processedQuestions.map(q => q.totalResponses || 0))
-        }
-
-        pollResults.value = {
-            totalResponses: totalResponses,
-            type: results.type || poll.type || 'poll',
-            userScores: userScores,
-            questions: processedQuestions
-        }
-
-        console.log('Processed poll results:', pollResults.value) // Debug log
-
+        processResults(results, poll)
     } catch (err) {
-        console.error('Failed to load results:', err)
         showError(`Failed to load results: ${err.message}`)
-        pollResults.value = {
-            totalResponses: 0,
-            type: poll.type || 'poll',
-            userScores: [],
-            questions: []
-        }
     } finally {
         loadingResults.value = false
     }
+
+    // Listen for real-time updates via socket (always treat as full results)
+    pollService.startRealTimeResults(poll.id, (data) => {
+        processResults(data, poll)
+    })
 }
 
-function startAutoRefresh() {
-    stopAutoRefresh()
-    refreshInterval.value = setInterval(async () => {
-        if (!selectedPoll.value || loadingResults.value) return
-        
-        try {
-            const results = await pollService.getPollResults(selectedPoll.value.id)
-            
-            if (!results) return
-
-            let questionResults = results.questionResults || results.questions || []
-            let userScores = results.userScores || results.scores || []
-            let totalResponses = results.totalResponses || 0
-
-            // Process userScores for quiz results
-            if (selectedPoll.value.type === 'quiz' && Array.isArray(userScores)) {
-                userScores = userScores.map((score, index) => ({
-                    userName: score.userName || score.name || score.user_name || 'Unknown Student',
-                    userEmail: score.userEmail || score.email || score.user_email || 'unknown@email.com',
-                    score: score.score || score.correct_answers || 0,
-                    totalQuestions: score.totalQuestions || score.total_questions || questionResults.length,
-                    percentage: score.percentage || (score.total_questions > 0 ? 
-                        Math.round((score.score / score.total_questions) * 100) : 0),
-                    rank: index + 1
-                }))
-            }
-
-            const processedQuestions = questionResults.map((question, qIndex) => {
-                const options = question.options || question.results || question.answers || []
-                
-                return {
-                    text: question.text || question.questionText || question.question || `Question ${qIndex + 1}`,
-                    totalResponses: question.totalResponses || question.total_responses || 0,
-                    options: Array.isArray(options) ? options.map((option, oIndex) => ({
-                        text: option.text || option.optionText || option.answer || option.option || `Option ${oIndex + 1}`,
-                        count: parseInt(option.count || option.responseCount || option.responses || 0),
-                        isCorrect: Boolean(option.isCorrect || option.is_correct || false)
-                    })) : []
-                }
-            })
-
-            if (totalResponses === 0 && processedQuestions.length > 0) {
-                totalResponses = Math.max(...processedQuestions.map(q => q.totalResponses || 0))
-            }
-            if (processedQuestions.length > 0 || userScores.length > 0) {
-                pollResults.value = {
-                    totalResponses: totalResponses,
-                    type: results.type || selectedPoll.value.type || 'poll',
-                    userScores: userScores,
-                    questions: processedQuestions
-                }
-            }
-        } catch (err) {
-            console.error('Failed to refresh results:', err)
+function processResults(results, poll) {
+    if (!results) {
+        pollResults.value = {
+            totalResponses: 0,
+            type: poll?.type || "poll",
+            userScores: [],
+            questions: []
         }
-    }, 3000) 
+        return;
+    }
+    let questionResults = results.questionResults || results.questions || [];
+    let userScores = results.userScores || results.scores || [];
+    let totalResponses = results.totalResponses || 0;
+
+    if (!Array.isArray(questionResults) || questionResults.length === 0) {
+        questionResults = [];
+    }
+
+    if (poll?.type === "quiz" && Array.isArray(userScores)) {
+        userScores = userScores.map((score, index) => ({
+            userName: score.userName || score.name || score.user_name || "Unknown Student",
+            userEmail: score.userEmail || score.email || score.user_email || "unknown@email.com",
+            score: score.score || score.correct_answers || 0,
+            totalQuestions: score.totalQuestions || score.total_questions || questionResults.length,
+            percentage: score.percentage || (
+                score.total_questions > 0
+                    ? Math.round((score.score / score.total_questions) * 100)
+                    : (score.totalQuestions > 0
+                        ? Math.round((score.score / score.totalQuestions) * 100)
+                        : 0)
+            ),
+            rank: index + 1
+        }));
+    }
+    const processedQuestions = questionResults.map((question, qIndex) => {
+        const options = question.options || question.results || question.answers || [];
+        return {
+            text: question.text || question.questionText || question.question || `Question ${qIndex + 1}`,
+            totalResponses: question.totalResponses || question.total_responses || 0,
+            options: Array.isArray(options)
+                ? options.map((option, oIndex) => ({
+                    text:
+                        option.text ||
+                        option.optionText ||
+                        option.answer ||
+                        option.option ||
+                        `Option ${oIndex + 1}`,
+                    count: parseInt(
+                        option.count ||
+                            option.responseCount ||
+                            option.responses ||
+                            0
+                    ),
+                    isCorrect: Boolean(
+                        option.isCorrect ||
+                            option.is_correct ||
+                            false
+                    )
+                }))
+                : []
+        };
+    });
+
+    // Estimate totalResponses if not provided
+    if (totalResponses === 0 && processedQuestions.length > 0) {
+        totalResponses = Math.max(...processedQuestions.map(q => q.totalResponses || 0));
+    }
+
+    pollResults.value = {
+        totalResponses: totalResponses,
+        type: results.type || poll?.type || "poll",
+        userScores: userScores,
+        questions: processedQuestions
+    };
 }
 
-function stopAutoRefresh() {
-  if (refreshInterval.value) {
-    clearInterval(refreshInterval.value)
-    refreshInterval.value = null
-  }
-}
+
 
 function closeResultsDialog() {
-  stopAutoRefresh()
-  resultsDialog.value = false
-  selectedPoll.value = null
-  pollResults.value = null
+    if (selectedPoll.value?.id) {
+        pollService.stopRealTimeResults(selectedPoll.value.id)
+    }
+    resultsDialog.value = false
+    selectedPoll.value = null
+    pollResults.value = null
 }
 
 function getBarColor(index) {

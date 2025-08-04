@@ -58,16 +58,26 @@ class SocketService {
     joinPollResultsRoom(pollId) {
         if (!this.socket?.connected) this.connect()
 
+        const user = this.getUserInfo()
+        const userEmail = user?.email || 'Unknown'
+        const userName = user?.firstName || user?.name || 'Anonymous'
+
         const roomName = `poll_${pollId}_results`
         this.socket.emit('join_poll_results', { pollId, roomName })
-        console.log(`[SocketService] Instructor joined results room: ${roomName}`)
+
+        console.log(`[SocketService] User "${userName}" (${userEmail}) joined results room: ${roomName}`)
     }
 
     leavePollResultsRoom(pollId) {
         if (this.socket?.connected) {
+            const user = this.getUserInfo()
+            const userEmail = user?.email || 'Unknown'
+            const userName = user?.firstName || user?.name || 'Anonymous'
+
             const roomName = `poll_${pollId}_results`
             this.socket.emit('leave_poll_results', { pollId, roomName })
-            console.log(`[SocketService] Instructor left results room: ${roomName}`)
+
+            console.log(`[SocketService] User "${userName}" (${userEmail}) left results room: ${roomName}`)
         }
     }
 
@@ -86,7 +96,6 @@ class SocketService {
         }
     }
 
-    // Connected clients tracking for instructors
     onConnectedClientsUpdate(callback) {
         if (this.socket) {
             this.socket.on('connected_clients', (data) => {
@@ -164,7 +173,6 @@ class SocketService {
         }
     }
 
-    // Poll completion notification
     emitPollCompleted(pollId, responses) {
         if (this.socket?.connected) {
             const user = this.getUserInfo()
@@ -200,7 +208,6 @@ class SocketService {
         }
     }
 
-    // Real-time notifications for students
     onPollStarted(callback) {
         if (this.socket) {
             this.socket.on('poll_started', (data) => {

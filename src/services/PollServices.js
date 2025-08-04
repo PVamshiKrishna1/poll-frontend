@@ -181,15 +181,12 @@ export default {
         });
     },
 
-    // Stop real-time results viewing
     stopRealTimeResults(pollId) {
         console.log(`[pollService] Stopping real-time results for poll ${pollId}`);
 
-        // Leave the poll results room
         socketService.leavePollResultsRoom(pollId);
         console.log(`[pollService] Left poll results room for poll ${pollId}`);
 
-        // Remove the listener
         socketService.offPollResultsUpdate();
         console.log(`[pollService] Removed poll results update listener for poll ${pollId}`);
     },
