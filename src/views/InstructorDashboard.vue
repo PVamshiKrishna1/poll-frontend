@@ -145,13 +145,14 @@
               <v-spacer></v-spacer>
               <v-btn @click="closeAIDialog">Cancel</v-btn>
               <v-btn
-                color="primary"
-                @click="generatePoll"
-                :disabled="!aiInput.trim() || aiLoading"
-                :loading="aiLoading"
-              >
-                Generate {{ aiType === 'quiz' ? 'Quiz' : 'Poll' }}
-              </v-btn>
+  v-if="!generatedPoll"
+  color="primary"
+  @click="generatePoll"
+  :disabled="!aiInput.trim() || aiLoading"
+  :loading="aiLoading"
+>
+  Generate {{ aiType === 'quiz' ? 'Quiz' : 'Poll' }}
+</v-btn>
               <v-btn
                 v-if="generatedPoll"
                 color="orange"
@@ -173,11 +174,16 @@
 
         <!-- AI Loading Overlay -->
         <v-overlay :value="aiLoading" opacity="0.8">
-          <div class="text-center">
-            <v-progress-circular indeterminate size="64" color="primary"></v-progress-circular>
-            <div class="mt-4 text-h6 white--text">Wait, we are creating a {{ aiType === 'quiz' ? 'quiz' : 'poll' }} for you...</div>
-          </div>
-        </v-overlay>
+              <div class="text-center">
+                <v-progress-circular indeterminate size="64" color="primary"></v-progress-circular>
+                <div class="mt-4 text-h6 white--text">
+                  Hang tight! Our AI is generating your {{ aiType === 'quiz' ? 'quiz' : 'poll' }}...
+                </div>
+                <div class="white--text text-body-2 mt-2">
+                  This might take a few seconds as we get it from the model.
+                </div>
+              </div>
+            </v-overlay>
 
         <!-- Active Polls/Quizzes -->
         <v-sheet class="section-block mb-8 pa-4" elevation="1">
@@ -698,6 +704,32 @@
     </v-main>
   </v-app>
 </template>
+
+<style scoped>
+.section-block {
+  border-radius: 8px;
+}
+
+.poll-card, .class-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.poll-card .v-card-text, .class-card .v-card-text {
+  flex-grow: 1;
+}
+
+.creation-option-card {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.creation-option-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+</style>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
@@ -1516,28 +1548,4 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
-.section-block {
-  border-radius: 8px;
-}
 
-.poll-card, .class-card {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.poll-card .v-card-text, .class-card .v-card-text {
-  flex-grow: 1;
-}
-
-.creation-option-card {
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.creation-option-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-}
-</style>
