@@ -10,7 +10,7 @@ class SocketService {
         if (process.env.NODE_ENV === "development") {
             return "http://localhost:3201"
         } else {
-            return window.location.origin
+            return "http://ec2-3-144-248-60.us-east-2.compute.amazonaws.com:3201";
         }
     }
 
