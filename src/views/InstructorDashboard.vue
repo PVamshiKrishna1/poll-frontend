@@ -279,10 +279,31 @@
                 <div class="mt-2">Loading results...</div>
               </div>
               <div v-else-if="pollResults">
-                <div class="mb-4">
+                <div class="mb-4 d-flex justify-space-between align-center">
                   <v-chip color="primary" text-color="white">
                     Total Responses: {{ pollResults.totalResponses || 0 }}
                   </v-chip>
+                  
+                  <!-- Export Buttons -->
+                  <div>
+                    <v-btn 
+                      @click="exportToCSV" 
+                      color="success" 
+                      small 
+                      class="mr-2"
+                    >
+                      <v-icon left small>mdi-file-excel</v-icon>
+                      Export CSV
+                    </v-btn>
+                    <v-btn 
+                      @click="exportToPDF" 
+                      color="error" 
+                      small
+                    >
+                      <v-icon left small>mdi-file-pdf-box</v-icon>
+                      Export PDF
+                    </v-btn>
+                  </div>
                 </div>
 
                 <!-- Quiz Scores Section -->
@@ -705,32 +726,6 @@
   </v-app>
 </template>
 
-<style scoped>
-.section-block {
-  border-radius: 8px;
-}
-
-.poll-card, .class-card {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.poll-card .v-card-text, .class-card .v-card-text {
-  flex-grow: 1;
-}
-
-.creation-option-card {
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.creation-option-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-}
-</style>
-
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -826,6 +821,7 @@ function getCorrectAnswerOptions(options) {
     }
   })
 }
+
 function isCorrectOption(question, optionIndex, optionText) {
   if (question.type === 'Multiple Choice') {
     return question.correctAnswerIndex === optionIndex
@@ -1548,4 +1544,30 @@ onMounted(() => {
 })
 </script>
 
+
+<style scoped>
+.section-block {
+  border-radius: 8px;
+}
+
+.poll-card, .class-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.poll-card .v-card-text, .class-card .v-card-text {
+  flex-grow: 1;
+}
+
+.creation-option-card {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.creation-option-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+</style>
 
