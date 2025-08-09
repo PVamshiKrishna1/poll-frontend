@@ -258,8 +258,8 @@
           </div>
         </v-sheet>
 
-        <!-- Results Dialog -->
-        <v-dialog v-model="resultsDialog" max-width="1200px" scrollable>
+       <!-- Results Dialog -->
+       <v-dialog v-model="resultsDialog" max-width="1200px" scrollable>
           <v-card>
             <v-card-title class="font-weight-bold d-flex align-center">
               Results for: {{ selectedPoll?.title }}
@@ -1537,11 +1537,20 @@ function formatDateTime(dateTime) {
   return new Date(dateTime).toLocaleString()
 }
 
+function exportToCSV() {
+  exportToCSV(pollResults.value, selectedPoll.value)
+}
+
+function exportToPDF() {
+  exportToPDF(pollResults.value, selectedPoll.value)
+}
+
 // Lifecycle
 onMounted(() => {
   loadPolls()
   loadClassNames()
 })
+
 </script>
 
 
