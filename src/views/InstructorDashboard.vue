@@ -729,6 +729,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { exportResultsToCSV, exportResultsToPDF } from  '../components/Export'
 import pollService from '../services/PollServices'
 import classService from '../services/ClassServices'
 
@@ -1538,11 +1539,11 @@ function formatDateTime(dateTime) {
 }
 
 function exportToCSV() {
-  exportToCSV(pollResults.value, selectedPoll.value)
+  exportResultsToCSV(pollResults.value, selectedPoll.value)
 }
 
 function exportToPDF() {
-  exportToPDF(pollResults.value, selectedPoll.value)
+  exportResultsToPDF(pollResults.value, selectedPoll.value)
 }
 
 // Lifecycle
