@@ -96,7 +96,6 @@
                       dense
                       outlined
                     />
-
                 </v-col>
               </v-row>
 
@@ -145,14 +144,14 @@
               <v-spacer></v-spacer>
               <v-btn @click="closeAIDialog">Cancel</v-btn>
               <v-btn
-  v-if="!generatedPoll"
-  color="primary"
-  @click="generatePoll"
-  :disabled="!aiInput.trim() || aiLoading"
-  :loading="aiLoading"
->
-  Generate {{ aiType === 'quiz' ? 'Quiz' : 'Poll' }}
-</v-btn>
+                v-if="!generatedPoll"
+                color="primary"
+                @click="generatePoll"
+                :disabled="!aiInput.trim() || aiLoading"
+                :loading="aiLoading"
+              >
+                Generate {{ aiType === 'quiz' ? 'Quiz' : 'Poll' }}
+              </v-btn>
               <v-btn
                 v-if="generatedPoll"
                 color="orange"
@@ -174,52 +173,151 @@
 
         <!-- AI Loading Overlay -->
         <v-overlay :value="aiLoading" opacity="0.8">
-              <div class="text-center">
-                <v-progress-circular indeterminate size="64" color="primary"></v-progress-circular>
-                <div class="mt-4 text-h6 white--text">
-                  Hang tight! Our AI is generating your {{ aiType === 'quiz' ? 'quiz' : 'poll' }}...
-                </div>
-                <div class="white--text text-body-2 mt-2">
-                  This might take a few seconds as we get it from the model.
-                </div>
-              </div>
-            </v-overlay>
+          <div class="text-center">
+            <v-progress-circular indeterminate size="64" color="primary"></v-progress-circular>
+            <div class="mt-4 text-h6 white--text">
+              Hang tight! Our AI is generating your {{ aiType === 'quiz' ? 'quiz' : 'poll' }}...
+            </div>
+            <div class="white--text text-body-2 mt-2">
+              This might take a few seconds as we get it from the model.
+            </div>
+          </div>
+        </v-overlay>
 
         <!-- Active Polls/Quizzes -->
         <v-sheet class="section-block mb-8 pa-4" elevation="1">
-          <h2 class="mb-4">Active Polls & Quizzes</h2>
+          <div class="d-flex align-center justify-space-between mb-4">
+            <h2>Active Polls & Quizzes</h2>
+          </div>
+          
+          <!-- Search and Filter Bar -->
+          <div class="mb-4">
+            <v-row align="center">
+              <v-col cols="12" md="6">
+                <v-text-field
+                  v-model="searchQuery"
+                  placeholder="Search polls and quizzes..."
+                  prepend-inner-icon="mdi-magnify"
+                  outlined
+                  dense
+                  clearable
+                  hide-details
+                ></v-text-field>
+              </v-col>
+              <v-col cols="12" md="3">
+                <v-select
+                  v-model="filterType"
+                  :items="filterOptions"
+                  item-title="text"
+                  item-value="value"
+                  label="Filter by Type"
+                  outlined
+                  dense
+                  hide-details
+                ></v-select>
+              </v-col>
+              <v-col cols="12" md="3">
+                <v-select
+                  v-model="sortBy"
+                  :items="sortOptions"
+                  item-title="text"
+                  item-value="value"
+                  label="Sort by"
+                  outlined
+                  dense
+                  hide-details
+                ></v-select>
+              </v-col>
+            </v-row>
+          </div>
+
+          <!-- Bulk Actions Bar -->
+          <div v-if="selectedPolls.length > 0" class="mb-4">
+            <v-alert type="info" dense>
+              <v-row align="center">
+                <v-col>
+                  <strong>{{ selectedPolls.length }}</strong> item(s) selected
+                </v-col>
+                <v-col cols="auto">
+                  <v-btn-toggle v-model="bulkAction" mandatory dense>
+                    <v-btn small @click="bulkArchivePolls" color="orange">
+                      <v-icon left small>mdi-archive</v-icon>
+                      Archive
+                    </v-btn>
+                    <v-btn small @click="bulkDeletePolls" color="error">
+                      <v-icon left small>mdi-delete</v-icon>
+                      Delete
+                    </v-btn>
+                  </v-btn-toggle>
+                  <v-btn small text @click="clearSelection">
+                    <v-icon small>mdi-close</v-icon>
+                    Clear
+                  </v-btn>
+                </v-col>
+              </v-row>
+            </v-alert>
+          </div>
+
+          <!-- Select All Option -->
+          <div class="mb-3" v-if="activePolls.length > 0">
+            <v-checkbox
+              v-model="selectAll"
+              @change="toggleSelectAll"
+              :indeterminate="selectedPolls.length > 0 && selectedPolls.length < activePolls.length"
+              label="Select all polls"
+              hide-details
+              dense
+            ></v-checkbox>
+          </div>
+
           <v-row>
             <v-col v-for="(poll, i) in activePolls" :key="poll.id" cols="12" md="6">
-              <v-card class="poll-card" elevation="2">
-                <v-card-title class="text-h6 d-flex align-center">
-                  {{ poll.title }}
-                  <v-chip small :color="poll.type === 'quiz' ? 'orange' : 'blue'" text-color="white" class="ml-2">
-                    {{ poll.type === 'quiz' ? 'Quiz' : 'Poll' }}
-                  </v-chip>
-                </v-card-title>
-                <v-card-text>
-                  <p class="text-body-2">{{ poll.description }}</p>
-                  <p class="mt-2 text-body-2"><strong>Start:</strong> {{ formatDateTime(poll.startDateTime) }}</p>
-                  <p class="text-body-2"><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
-                </v-card-text>
-                <v-card-actions>
-                  <v-btn small outlined @click="editPoll(poll, i)">
-                    <v-icon small left>mdi-pencil</v-icon>
-                    Edit
-                  </v-btn>
-                  <v-btn small outlined color="error" @click="deletePoll(poll.id, i)">
-                    <v-icon small left>mdi-delete</v-icon>
-                    Delete
-                  </v-btn>
-                  <v-btn small outlined color="grey" @click="archivePoll(poll.id, i)">
-                    <v-icon small left>mdi-archive</v-icon>
-                    Archive
-                  </v-btn>
-                  <v-btn small outlined color="success" @click="viewResults(poll)">
-                    <v-icon small left>mdi-chart-bar</v-icon>
-                    Results
-                  </v-btn>
-                </v-card-actions>
+              <v-card 
+                class="poll-card" 
+                elevation="2"
+                :class="{ 'selected-card': selectedPolls.includes(poll.id) }"
+              >
+                <div class="d-flex align-start">
+                  <div class="pa-2">
+                    <v-checkbox
+                      :value="poll.id"
+                      v-model="selectedPolls"
+                      hide-details
+                      dense
+                    ></v-checkbox>
+                  </div>
+                  <div class="flex-grow-1">
+                    <v-card-title class="text-h6 d-flex align-center pt-3">
+                      {{ poll.title }}
+                      <v-chip small :color="poll.type === 'quiz' ? 'orange' : 'blue'" text-color="white" class="ml-2">
+                        {{ poll.type === 'quiz' ? 'Quiz' : 'Poll' }}
+                      </v-chip>
+                    </v-card-title>
+                    <v-card-text>
+                      <p class="text-body-2">{{ poll.description }}</p>
+                      <p class="mt-2 text-body-2"><strong>Start:</strong> {{ formatDateTime(poll.startDateTime) }}</p>
+                      <p class="text-body-2"><strong>Time per Question:</strong> {{ poll.timePerQuestion }}s</p>
+                    </v-card-text>
+                    <v-card-actions>
+                      <v-btn small outlined @click="editPoll(poll, i)">
+                        <v-icon small left>mdi-pencil</v-icon>
+                        Edit
+                      </v-btn>
+                      <v-btn small outlined color="error" @click="deletePoll(poll.id, i)">
+                        <v-icon small left>mdi-delete</v-icon>
+                        Delete
+                      </v-btn>
+                      <v-btn small outlined color="grey" @click="archivePoll(poll.id, i)">
+                        <v-icon small left>mdi-archive</v-icon>
+                        Archive
+                      </v-btn>
+                      <v-btn small outlined color="success" @click="viewResults(poll)">
+                        <v-icon small left>mdi-chart-bar</v-icon>
+                        Results
+                      </v-btn>
+                    </v-card-actions>
+                  </div>
+                </div>
               </v-card>
             </v-col>
           </v-row>
@@ -258,128 +356,12 @@
           </div>
         </v-sheet>
 
-       <!-- Results Dialog -->
-       <v-dialog v-model="resultsDialog" max-width="1200px" scrollable>
-          <v-card>
-            <v-card-title class="font-weight-bold d-flex align-center">
-              Results for: {{ selectedPoll?.title }}
-              <v-chip 
-                v-if="selectedPoll" 
-                small 
-                :color="selectedPoll.type === 'quiz' ? 'orange' : 'blue'" 
-                text-color="white" 
-                class="ml-2"
-              >
-                {{ selectedPoll.type === 'quiz' ? 'Quiz' : 'Poll' }}
-              </v-chip>
-            </v-card-title>
-            <v-card-text>
-              <div v-if="loadingResults" class="text-center pa-4">
-                <v-progress-circular indeterminate color="primary"></v-progress-circular>
-                <div class="mt-2">Loading results...</div>
-              </div>
-              <div v-else-if="pollResults">
-                <div class="mb-4 d-flex justify-space-between align-center">
-                  <v-chip color="primary" text-color="white">
-                    Total Responses: {{ pollResults.totalResponses || 0 }}
-                  </v-chip>
-                  
-                  <!-- Export Buttons -->
-                  <div>
-                    <v-btn 
-                      @click="exportToCSV" 
-                      color="success" 
-                      small 
-                      class="mr-2"
-                    >
-                      <v-icon left small>mdi-file-excel</v-icon>
-                      Export CSV
-                    </v-btn>
-                    <v-btn 
-                      @click="exportToPDF" 
-                      color="error" 
-                      small
-                    >
-                      <v-icon left small>mdi-file-pdf-box</v-icon>
-                      Export PDF
-                    </v-btn>
-                  </div>
-                </div>
-
-                <!-- Quiz Scores Section -->
-                <div v-if="selectedPoll?.type === 'quiz' && pollResults.userScores && pollResults.userScores.length > 0" class="mb-6">
-                  <v-divider class="mb-4"></v-divider>
-                  <h3 class="mb-3">Quiz Scores & Rankings</h3>
-                  <v-data-table
-                    :headers="[
-                      { text: 'Rank', value: 'rank', sortable: false },
-                      { text: 'Student', value: 'userName' },
-                      { text: 'Email', value: 'userEmail' },
-                      { text: 'Score', value: 'score' },
-                      { text: 'Percentage', value: 'percentage' }
-                    ]"
-                    :items="pollResults.userScores.map((score, index) => ({ ...score, rank: index + 1 }))"
-                    :items-per-page="10"
-                    class="elevation-1"
-                  >
-                    <template v-slot:item.percentage="{ item }">
-                      <v-chip 
-                        small 
-                        :color="item.percentage >= 80 ? 'success' : item.percentage >= 60 ? 'warning' : 'error'"
-                        text-color="white"
-                      >
-                        {{ item.percentage }}%
-                      </v-chip>
-                    </template>
-                    <template v-slot:item.score="{ item }">
-                      {{ item.score }}/{{ item.totalQuestions }}
-                    </template>
-                  </v-data-table>
-                </div>
-
-                <!-- Question Results -->
-                <div v-for="(question, qIndex) in pollResults.questions" :key="qIndex" class="question-result mb-6">
-                  <h3 class="mb-3">{{ qIndex + 1 }}. {{ question.text }}</h3>
-
-                  <div class="mb-4">
-                    <div v-for="(option, oIndex) in question.options" :key="oIndex" class="option-result mb-3">
-                      <div class="d-flex justify-space-between align-center mb-1">
-                        <span class="font-weight-medium d-flex align-center">
-                          {{ String.fromCharCode(65 + oIndex) }}. {{ option.text }}
-                          <!-- Show correct answer indicator for quizzes -->
-                          <v-icon 
-                            v-if="selectedPoll?.type === 'quiz' && option.isCorrect" 
-                            small color="success" class="ml-2"
-                          >
-                            mdi-check-circle
-                          </v-icon>
-                        </span>
-                        <span class="font-weight-bold">{{ option.count }} responses</span>
-                      </div>
-                      <v-progress-linear
-                        :value="(option.count / Math.max(question.totalResponses, 1)) * 100"
-                        :color="selectedPoll?.type === 'quiz' && option.isCorrect ? 'success' : getBarColor(oIndex)"
-                        height="24"
-                        rounded
-                      >
-                        <template v-slot:default>
-                          <strong class="white--text">{{ Math.round((option.count / Math.max(question.totalResponses, 1)) * 100) }}%</strong>
-                        </template>
-                      </v-progress-linear>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div v-else class="text-center pa-4">
-                <p>No results available for this {{ selectedPoll?.type === 'quiz' ? 'quiz' : 'poll' }}.</p>
-              </div>
-            </v-card-text>
-            <v-card-actions>
-              <v-spacer></v-spacer>
-              <v-btn @click="closeResultsDialog">Close</v-btn>
-            </v-card-actions>
-          </v-card>
-        </v-dialog>
+        <PollResultsView
+          v-model="showResultsDialog"
+          :poll="selectedPoll"
+          @error="showError"
+          @success="showSuccess"
+        />
 
         <!-- Create/Edit Dialog -->
         <v-dialog v-model="dialog" fullscreen scrollable transition="dialog-bottom-transition">
@@ -387,6 +369,9 @@
             <v-toolbar color="primary" dark>
               <v-toolbar-title>{{ editIndex >= 0 ? 'Edit ' + (currentPoll.type === 'quiz' ? 'Quiz' : 'Poll') : 'Create New Poll/Quiz' }}</v-toolbar-title>
               <v-spacer></v-spacer>
+              <v-btn icon @click="togglePreview" :color="showPreview ? 'amber' : 'white'">
+                <v-icon>mdi-eye</v-icon>
+              </v-btn>
               <v-btn icon @click="closeDialog">
                 <v-icon>mdi-close</v-icon>
               </v-btn>
@@ -401,7 +386,7 @@
                       <v-select
                         v-model="currentPoll.type"
                         :items="typeOptions"
-                        item-text="text"
+                        item-title="title"
                         item-value="value"
                         label="Type"
                         outlined
@@ -438,7 +423,7 @@
                         v-model="currentPoll.password"
                         label="Password (Optional)"
                         type="password"
-                        placeholder="e.g., funplay12"
+                        placeholder="e.g., fun-play-12"
                         outlined
                       ></v-text-field>
                     </v-col>
@@ -476,214 +461,218 @@
                     :label="'Anonymous Responses' + (currentPoll.type === 'quiz' ? ' (Not recommended for quizzes)' : '')"
                     color="primary"
                   ></v-switch>
-                </v-col>
-              </v-row>
 
-              <v-divider class="my-6"></v-divider>
+                  <v-divider class="my-6"></v-divider>
 
-              <h3 class="mb-4">Questions</h3>
+                  <h3 class="mb-4">Questions</h3>
 
-              <!-- Add New Question -->
-              <v-card outlined class="mb-4 pa-4">
-                <h4 class="mb-3">Add New Question</h4>
-                <v-text-field
-                  v-model="newQuestion.text"
-                  label="Question Text"
-                  outlined
-                ></v-text-field>
-
-                <v-select
-                  v-model="newQuestion.type"
-                  :items="questionTypes"
-                  label="Question Type"
-                  outlined
-                ></v-select>
-
-                <div v-if="newQuestion.type === 'Multiple Choice'">
-                  <v-text-field
-                    v-model="newOption"
-                    label="Add Option"
-                    outlined
-                    @keyup.enter="addOption"
-                  >
-                    <template v-slot:append>
-                      <v-btn icon @click="addOption" :disabled="!newOption.trim()">
-                        <v-icon>mdi-plus</v-icon>
-                      </v-btn>
-                    </template>
-                  </v-text-field>
-
-                  <div v-if="newQuestion.options && newQuestion.options.length" class="mt-2">
-                    <v-chip
-                      v-for="(option, i) in newQuestion.options"
-                      :key="i"
-                      closable
-                      @click:close="removeOption(i)"
-                      class="ma-1"
-                      :color="currentPoll.type === 'quiz' && newQuestion.correctAnswerIndex === i ? 'success' : 'primary'"
-                      text-color="white"
-                      @click="currentPoll.type === 'quiz' && setCorrectAnswer(i)"
-                    >
-                      {{ String.fromCharCode(65 + i) }}. {{ option }}
-                      <v-icon v-if="currentPoll.type === 'quiz' && newQuestion.correctAnswerIndex === i" small class="ml-1">
-                        mdi-check
-                      </v-icon>
-                    </v-chip>
-                  </div>
-
-                  <!-- Correct Answer Selection for Quiz Multiple Choice -->
-                  <div v-if="currentPoll.type === 'quiz' && newQuestion.options && newQuestion.options.length > 0" class="mt-3">
-                    <v-select
-                      v-model="newQuestion.correctAnswerIndex"
-                      :items="getCorrectAnswerOptions(newQuestion.options)"
-                      item-text="text"
-                      item-value="value"
-                      label="Select Correct Answer"
+                  <!-- Add New Question -->
+                  <v-card outlined class="mb-4 pa-4">
+                    <h4 class="mb-3">Add New Question</h4>
+                    <v-text-field
+                      v-model="newQuestion.text"
+                      label="Question Text"
                       outlined
-                      dense
+                    ></v-text-field>
+
+                    <v-select
+                      v-model="newQuestion.type"
+                      :items="questionTypes"
+                      label="Question Type"
+                      outlined
                     ></v-select>
-                  </div>
-                </div>
 
-                <!-- True/False Correct Answer for Quiz -->
-                <div v-if="newQuestion.type === 'True/False' && currentPoll.type === 'quiz'" class="mt-3">
-                  <v-select
-                    v-model="newQuestion.correctAnswer"
-                    :items="trueFalseOptions"
-                    label="Correct Answer"
-                    outlined
-                    dense
-                  ></v-select>
-                </div>
+                    <div v-if="newQuestion.type === 'Multiple Choice'">
+                      <v-text-field
+                        v-model="newOption"
+                        label="Add Option"
+                        outlined
+                        @keyup.enter="addOption"
+                      >
+                        <template v-slot:append>
+                          <v-btn icon @click="addOption" :disabled="!newOption.trim()">
+                            <v-icon>mdi-plus</v-icon>
+                          </v-btn>
+                        </template>
+                      </v-text-field>
 
-                <v-btn
-                  color="primary"
-                  @click="addQuestion"
-                  :disabled="!canAddQuestion"
-                  class="mt-2"
-                >
-                  <v-icon left>mdi-plus</v-icon>
-                  Add Question
-                </v-btn>
-              </v-card>
-
-              <!-- Existing Questions -->
-              <div v-if="currentPoll.questions && currentPoll.questions.length > 0">
-                <h4 class="mb-3">{{ currentPoll.type === 'quiz' ? 'Quiz' : 'Poll' }} Questions ({{ currentPoll.questions.length }})</h4>
-                <v-card
-                  v-for="(q, i) in currentPoll.questions"
-                  :key="i"
-                  outlined
-                  class="mb-3 pa-4"
-                >
-                  <div class="d-flex justify-space-between align-start">
-                    <div class="flex-grow-1">
-                      <div class="d-flex align-center mb-2">
-                        <v-chip small color="primary" text-color="white" class="mr-2">
-                          Question {{ i + 1 }}
-                        </v-chip>
-                        <v-chip small color="grey" text-color="white">
-                          {{ q.type }}
+                      <div v-if="newQuestion.options && newQuestion.options.length" class="mt-2">
+                        <v-chip
+                          v-for="(option, i) in newQuestion.options"
+                          :key="i"
+                          closable
+                          @click:close="removeOption(i)"
+                          class="ma-1"
+                          :color="currentPoll.type === 'quiz' && newQuestion.correctAnswerIndex === i ? 'success' : 'primary'"
+                          text-color="white"
+                          @click="currentPoll.type === 'quiz' && setCorrectAnswer(i)"
+                        >
+                          {{ String.fromCharCode(65 + i) }}. {{ option }}
+                          <v-icon v-if="currentPoll.type === 'quiz' && newQuestion.correctAnswerIndex === i" small class="ml-1">
+                            mdi-check
+                          </v-icon>
                         </v-chip>
                       </div>
 
-                      <div v-if="editingQuestion === i">
-                        <v-text-field
-                          v-model="q.text"
-                          label="Question Text"
+                      <!-- Correct Answer Selection for Quiz Multiple Choice -->
+                      <div v-if="currentPoll.type === 'quiz' && newQuestion.options && newQuestion.options.length > 0" class="mt-3">
+                        <v-select
+                          v-model="newQuestion.correctAnswerIndex"
+                          :items="getCorrectAnswerOptions(newQuestion.options)"
+                          item-title="text"
+                          item-value="value"
+                          label="Select Correct Answer"
                           outlined
                           dense
-                        ></v-text-field>
+                        ></v-select>
+                      </div>
+                    </div>
 
-                        <div v-if="q.type === 'Multiple Choice' && q.options">
-                          <div v-for="(opt, j) in q.options" :key="j" class="d-flex align-center mb-2">
-                            <v-text-field
-                              v-model="q.options[j]"
-                              :label="`Option ${String.fromCharCode(65 + j)}`"
-                              outlined
-                              dense
-                              class="mr-2"
-                            ></v-text-field>
-                            <v-btn icon small @click="removeQuestionOption(i, j)" color="error">
+                    <!-- True/False Correct Answer for Quiz -->
+                    <div v-if="newQuestion.type === 'True/False' && currentPoll.type === 'quiz'" class="mt-3">
+                      <v-select
+                        v-model="newQuestion.correctAnswer"
+                        :items="trueFalseOptions"
+                        label="Correct Answer"
+                        outlined
+                        dense
+                      ></v-select>
+                    </div>
+
+                    <v-btn
+                      color="primary"
+                      @click="addQuestion"
+                      :disabled="!canAddQuestion"
+                      class="mt-2"
+                    >
+                      <v-icon left>mdi-plus</v-icon>
+                      Add Question
+                    </v-btn>
+                  </v-card>
+
+                  <!-- Existing Questions -->
+                  <div v-if="currentPoll.questions && currentPoll.questions.length > 0">
+                    <div class="d-flex align-center justify-space-between mb-3">
+                      <h4>{{ currentPoll.type === 'quiz' ? 'Quiz' : 'Poll' }} Questions ({{ currentPoll.questions.length }})</h4>
+                    </div>
+                    
+                    <div ref="questionsContainer">
+                      <v-card
+                        v-for="(q, i) in currentPoll.questions"
+                        :key="`question-${i}`"
+                        outlined
+                        class="mb-3 pa-4"
+                      >
+                        <div class="d-flex justify-space-between align-start">
+                          <div class="flex-grow-1">
+                            <div class="d-flex align-center mb-2">
+                              <v-chip small color="primary" text-color="white" class="mr-2">
+                                Question {{ i + 1 }}
+                              </v-chip>
+                              <v-chip small color="grey" text-color="white">
+                                {{ q.type }}
+                              </v-chip>
+                            </div>
+
+                            <div v-if="editingQuestion === i">
+                              <v-text-field
+                                v-model="q.text"
+                                label="Question Text"
+                                outlined
+                                dense
+                              ></v-text-field>
+
+                              <div v-if="q.type === 'Multiple Choice' && q.options">
+                                <div v-for="(opt, j) in q.options" :key="j" class="d-flex align-center mb-2">
+                                  <v-text-field
+                                    v-model="q.options[j]"
+                                    :label="`Option ${String.fromCharCode(65 + j)}`"
+                                    outlined
+                                    dense
+                                    class="mr-2"
+                                  ></v-text-field>
+                                  <v-btn icon small @click="removeQuestionOption(i, j)" color="error">
+                                    <v-icon small>mdi-delete</v-icon>
+                                  </v-btn>
+                                </div>
+                                <v-btn small outlined @click="addQuestionOption(i)">
+                                  <v-icon small left>mdi-plus</v-icon>
+                                  Add Option
+                                </v-btn>
+
+                                <!-- Correct Answer Selection for Quiz Multiple Choice -->
+                                <div v-if="currentPoll.type === 'quiz'" class="mt-3">
+                                  <v-select
+                                    v-model="q.correctAnswerIndex"
+                                    :items="getCorrectAnswerOptions(q.options)"
+                                    item-title="text"
+                                    item-value="value"
+                                    label="Select Correct Answer"
+                                    outlined
+                                    dense
+                                  ></v-select>
+                                </div>
+                              </div>
+
+                              <!-- True/False Correct Answer for Quiz -->
+                              <div v-if="q.type === 'True/False' && currentPoll.type === 'quiz'" class="mt-3">
+                                <v-select
+                                    v-model="q.correctAnswer"
+                                    :items="trueFalseOptions"
+                                    label="Select Correct Answer"
+                                    outlined
+                                    dense
+                                  ></v-select>
+                              </div>
+                            </div>
+
+                            <div v-else>
+                              <p class="font-weight-medium mb-2">{{ q.text }}</p>
+                              <div v-if="q.options && q.options.length">
+                                <div v-for="(opt, j) in q.options" :key="j" class="text-body-2 ml-4 d-flex align-center">
+                                  {{ String.fromCharCode(65 + j) }}. {{ opt }}
+                                  <!-- Show correct answer indicator for quizzes -->
+                                  <v-icon 
+                                    v-if="currentPoll.type === 'quiz' && isCorrectQuestionOption(q, j, opt)"
+                                    small color="success" class="ml-2"
+                                  >
+                                    mdi-check-circle
+                                  </v-icon>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div class="ml-4">
+                            <v-btn
+                              v-if="editingQuestion === i"
+                              icon
+                              small
+                              @click="saveEditedQuestion(i)"
+                              color="success"
+                              title="Save Question"
+                            >
+                              <v-icon small>mdi-check</v-icon>
+                            </v-btn>
+                            <v-btn
+                              v-else
+                              icon
+                              small
+                              @click="editingQuestion = i"
+                              color="primary"
+                            >
+                              <v-icon small>mdi-pencil</v-icon>
+                            </v-btn>
+                            <v-btn icon small @click="removeQuestion(i)" color="error">
                               <v-icon small>mdi-delete</v-icon>
                             </v-btn>
                           </div>
-                          <v-btn small outlined @click="addQuestionOption(i)">
-                            <v-icon small left>mdi-plus</v-icon>
-                            Add Option
-                          </v-btn>
-
-                          <!-- Correct Answer Selection for Quiz Multiple Choice -->
-                          <div v-if="currentPoll.type === 'quiz'" class="mt-3">
-                            <v-select
-                              v-model="q.correctAnswerIndex"
-                              :items="getCorrectAnswerOptions(q.options)"
-                              item-text="text"
-                              item-value="value"
-                              label="Select Correct Answer"
-                              outlined
-                              dense
-                            ></v-select>
-                          </div>
                         </div>
-
-                        <!-- True/False Correct Answer for Quiz -->
-                        <div v-if="q.type === 'True/False' && currentPoll.type === 'quiz'" class="mt-3">
-                          <v-select
-                              v-model="q.correctAnswerIndex"
-                              :items="getCorrectAnswerOptions(q.options)"
-                              item-text="text"
-                              item-value="value"
-                              label="Select Correct Answer"
-                              outlined
-                              dense
-                            ></v-select>
-                        </div>
-                      </div>
-
-                      <div v-else>
-                        <p class="font-weight-medium mb-2">{{ q.text }}</p>
-                        <div v-if="q.options && q.options.length">
-                          <div v-for="(opt, j) in q.options" :key="j" class="text-body-2 ml-4 d-flex align-center">
-                            {{ String.fromCharCode(65 + j) }}. {{ opt }}
-                            <!-- Show correct answer indicator for quizzes -->
-                            <v-icon 
-                              v-if="currentPoll.type === 'quiz' && isCorrectQuestionOption(q, j, opt)"
-                              small color="success" class="ml-2"
-                            >
-                              mdi-check-circle
-                            </v-icon>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="ml-4">
-                      <v-btn
-                        v-if="editingQuestion === i"
-                        icon
-                        small
-                        @click="editingQuestion = -1"
-                        color="success"
-                      >
-                        <v-icon small>mdi-check</v-icon>
-                      </v-btn>
-                      <v-btn
-                        v-else
-                        icon
-                        small
-                        @click="editingQuestion = i"
-                        color="primary"
-                      >
-                        <v-icon small>mdi-pencil</v-icon>
-                      </v-btn>
-                      <v-btn icon small @click="removeQuestion(i)" color="error">
-                        <v-icon small>mdi-delete</v-icon>
-                      </v-btn>
+                      </v-card>
                     </div>
                   </div>
-                </v-card>
-              </div>
+                </v-col>
+              </v-row>
             </v-card-text>
 
             <v-card-actions class="pa-6">
@@ -722,20 +711,86 @@
           </template>
         </v-snackbar>
       </v-container>
+
+      <!-- Quick Actions Floating Button -->
+      <v-speed-dial
+        v-model="speedDial"
+        fixed
+        bottom
+        right
+        direction="up"
+        transition="slide-y-reverse-transition"
+      >
+        <template v-slot:activator>
+          <v-btn
+            v-model="speedDial"
+            color="primary"
+            dark
+            large
+            fab
+          >
+            <v-icon v-if="speedDial">mdi-close</v-icon>
+            <v-icon v-else>mdi-plus</v-icon>
+          </v-btn>
+        </template>
+
+        <v-btn
+          fab
+          dark
+          small
+          color="success"
+          @click="quickCreatePoll"
+        >
+          <v-icon>mdi-poll</v-icon>
+        </v-btn>
+
+        <v-btn
+          fab
+          dark
+          small
+          color="orange"
+          @click="quickCreateQuiz"
+        >
+          <v-icon>mdi-help-circle</v-icon>
+        </v-btn>
+
+        <v-btn
+          fab
+          dark
+          small
+          color="blue"
+          @click="openAIDialog"
+        >
+          <v-icon>mdi-robot</v-icon>
+        </v-btn>
+
+        <v-btn
+          fab
+          dark
+          small
+          color="purple"
+          @click="navigateTo('class-management')"
+        >
+          <v-icon>mdi-account-group</v-icon>
+        </v-btn>
+      </v-speed-dial>
     </v-main>
   </v-app>
 </template>
 
 <script setup>
+
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { exportResultsToCSV, exportResultsToPDF } from  '../components/Export'
 import pollService from '../services/PollServices'
 import classService from '../services/ClassServices'
+import PollResultsView from '../components/PollResultsView.vue'
 
 // Router setup
 const router = useRouter()
 const drawer = ref(false)
+const speedDial = ref(false)
 
 function navigateTo(view) {
   drawer.value = false
@@ -756,11 +811,25 @@ const errorSnackbar = ref(false)
 const successSnackbar = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
-const resultsDialog = ref(false)
-const selectedPoll = ref(null)
-const pollResults = ref(null)
-const loadingResults = ref(false)
 const editingQuestion = ref(-1)
+const showResultsDialog = ref(false)
+const selectedPoll = ref(null)
+
+// Search and Filter variables
+const searchQuery = ref('')
+const filterType = ref('All')
+const sortBy = ref('Newest')
+
+// Bulk Actions variables
+const selectedPolls = ref([])
+const selectAll = ref(false)
+const bulkAction = ref(null)
+
+// Questions container reference
+const questionsContainer = ref(null)
+
+// Preview Mode variables
+const showPreview = ref(false)
 
 // AI-related reactive variables
 const creationOptionsDialog = ref(false)
@@ -801,10 +870,59 @@ const typeOptions = [
 const questionTypes = ['Multiple Choice', 'True/False']
 const trueFalseOptions = ['True', 'False']
 
+// Filter and Sort Options
+const filterOptions = [
+  { text: 'All', value: 'All' },
+  { text: 'Polls Only', value: 'poll' },
+  { text: 'Quizzes Only', value: 'quiz' }
+]
+
+const sortOptions = [
+  { text: 'Newest First', value: 'Newest' },
+  { text: 'Oldest First', value: 'Oldest' },
+  { text: 'Title A-Z', value: 'TitleAsc' },
+  { text: 'Title Z-A', value: 'TitleDesc' }
+]
+
 // Computed properties
 const classNames = computed(() => classes.value.map(cls => cls.name))
 const visibilityOptions = computed(() => ['All Participants', ...classNames.value])
-const activePolls = computed(() => polls.value.filter(p => p.status !== 'Closed'))
+
+const activePolls = computed(() => {
+  let filteredPolls = polls.value.filter(p => p.status !== 'Closed')
+  
+  // Apply search filter
+  if (searchQuery.value) {
+    const query = searchQuery.value.toLowerCase()
+    filteredPolls = filteredPolls.filter(poll => 
+      poll.title.toLowerCase().includes(query) ||
+      (poll.description && poll.description.toLowerCase().includes(query))
+    )
+  }
+  
+  // Apply type filter
+  if (filterType.value !== 'All') {
+    filteredPolls = filteredPolls.filter(poll => poll.type === filterType.value)
+  }
+  
+  // Apply sorting
+  filteredPolls.sort((a, b) => {
+    switch (sortBy.value) {
+      case 'Oldest':
+        return new Date(a.createdAt || a.startDateTime) - new Date(b.createdAt || b.startDateTime)
+      case 'TitleAsc':
+        return a.title.localeCompare(b.title)
+      case 'TitleDesc':
+        return b.title.localeCompare(a.title)
+      case 'Newest':
+      default:
+        return new Date(b.createdAt || b.startDateTime) - new Date(a.createdAt || a.startDateTime)
+    }
+  })
+  
+  return filteredPolls
+})
+
 const archivedPolls = computed(() => polls.value.filter(p => p.status === 'Closed'))
 
 function getCorrectAnswerOptions(options) {
@@ -870,6 +988,120 @@ function showError(msg) {
 function showSuccess(msg) {
   successMessage.value = msg
   successSnackbar.value = true
+}
+
+// Quick Actions Functions
+function quickCreatePoll() {
+  speedDial.value = false
+  editIndex.value = -1
+  Object.assign(currentPoll.value, {
+    title: '',
+    description: '',
+    type: 'poll',
+    visibility: 'All Participants',
+    password: '',
+    startDate: '',
+    startTime: '',
+    startDateTime: '',
+    timePerQuestion: 30,
+    anonymous: false,
+    questions: []
+  })
+  dialog.value = true
+}
+
+function quickCreateQuiz() {
+  speedDial.value = false
+  editIndex.value = -1
+  Object.assign(currentPoll.value, {
+    title: '',
+    description: '',
+    type: 'quiz',
+    visibility: 'All Participants',
+    password: '',
+    startDate: '',
+    startTime: '',
+    startDateTime: '',
+    timePerQuestion: 30,
+    anonymous: false,
+    questions: []
+  })
+  dialog.value = true
+}
+
+// Bulk Actions Functions
+function toggleSelectAll() {
+  if (selectAll.value) {
+    selectedPolls.value = activePolls.value.map(poll => poll.id)
+  } else {
+    selectedPolls.value = []
+  }
+}
+
+function clearSelection() {
+  selectedPolls.value = []
+  selectAll.value = false
+}
+
+async function bulkDeletePolls() {
+  if (selectedPolls.value.length === 0) return
+  
+  const confirmMessage = `Are you sure you want to delete ${selectedPolls.value.length} selected item(s)?`
+  if (!confirm(confirmMessage)) return
+  
+  try {
+    loading.value = true
+    for (const pollId of selectedPolls.value) {
+      await pollService.deletePoll(pollId)
+    }
+    showSuccess(`${selectedPolls.value.length} item(s) deleted successfully`)
+    await loadPolls()
+    clearSelection()
+  } catch (error) {
+    showError('Failed to delete some items')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function bulkArchivePolls() {
+  if (selectedPolls.value.length === 0) return
+  
+  const confirmMessage = `Are you sure you want to archive ${selectedPolls.value.length} selected item(s)?`
+  if (!confirm(confirmMessage)) return
+  
+  try {
+    loading.value = true
+    for (const pollId of selectedPolls.value) {
+      await pollService.archivePoll(pollId)
+    }
+    showSuccess(`${selectedPolls.value.length} item(s) archived successfully`)
+    await loadPolls()
+    clearSelection()
+  } catch (error) {
+    showError('Failed to archive some items')
+  } finally {
+    loading.value = false
+  }
+}
+
+
+
+// Preview Mode Functions
+function togglePreview() {
+  showPreview.value = !showPreview.value
+}
+
+function isCorrectPreviewOption(question, optionIndex) {
+  if (currentPoll.value.type !== 'quiz') return false
+  
+  if (question.type === 'Multiple Choice') {
+    return question.correctAnswerIndex === optionIndex
+  }
+  if (question.type === 'True/False') {
+    return question.correctAnswer === question.options[optionIndex]
+  }
+  return false
 }
 
 // Poll creation dialog functions
@@ -1405,6 +1637,9 @@ function addQuestionOption(questionIndex) {
     currentPoll.value.questions[questionIndex].options = []
   }
   currentPoll.value.questions[questionIndex].options.push('New Option')
+  
+  // Ensure reactivity by triggering a refresh
+  currentPoll.value.questions = [...currentPoll.value.questions]
 }
 
 function removeQuestionOption(questionIndex, optionIndex) {
@@ -1416,134 +1651,40 @@ function removeQuestionOption(questionIndex, optionIndex) {
   } else if (question.correctAnswerIndex > optionIndex) {
     question.correctAnswerIndex--
   }
+  
+  // Ensure reactivity by triggering a refresh
+  currentPoll.value.questions = [...currentPoll.value.questions]
 }
 
-async function viewResults(poll) {
+// Function to save edited question
+function saveEditedQuestion(questionIndex) {
+  editingQuestion.value = -1
+  
+  // Ensure reactivity and log the current state
+  console.log(`Saved question ${questionIndex}:`, {
+    text: currentPoll.value.questions[questionIndex].text,
+    type: currentPoll.value.questions[questionIndex].type,
+    correctAnswerIndex: currentPoll.value.questions[questionIndex].correctAnswerIndex,
+    correctAnswer: currentPoll.value.questions[questionIndex].correctAnswer,
+    options: currentPoll.value.questions[questionIndex].options
+  })
+  
+  currentPoll.value.questions = [...currentPoll.value.questions]
+}
+
+function viewResults(poll) {
     selectedPoll.value = poll
-    resultsDialog.value = true
-    loadingResults.value = true
-
-    // Load the initial results (API)
-    try {
-        const results = await pollService.getPollResults(poll.id)
-        processResults(results, poll)
-    } catch (err) {
-        showError(`Failed to load results: ${err.message}`)
-    } finally {
-        loadingResults.value = false
-    }
-
-    // Listen for real-time updates via socket (always treat as full results)
-    pollService.startRealTimeResults(poll.id, (data) => {
-        processResults(data, poll)
-    })
+    showResultsDialog.value = true
 }
 
-function processResults(results, poll) {
-    if (!results) {
-        pollResults.value = {
-            totalResponses: 0,
-            type: poll?.type || "poll",
-            userScores: [],
-            questions: []
-        }
-        return;
-    }
-    let questionResults = results.questionResults || results.questions || [];
-    let userScores = results.userScores || results.scores || [];
-    let totalResponses = results.totalResponses || 0;
-
-    if (!Array.isArray(questionResults) || questionResults.length === 0) {
-        questionResults = [];
-    }
-
-    if (poll?.type === "quiz" && Array.isArray(userScores)) {
-        userScores = userScores.map((score, index) => ({
-            userName: score.userName || score.name || score.user_name || "Unknown Student",
-            userEmail: score.userEmail || score.email || score.user_email || "unknown@email.com",
-            score: score.score || score.correct_answers || 0,
-            totalQuestions: score.totalQuestions || score.total_questions || questionResults.length,
-            percentage: score.percentage || (
-                score.total_questions > 0
-                    ? Math.round((score.score / score.total_questions) * 100)
-                    : (score.totalQuestions > 0
-                        ? Math.round((score.score / score.totalQuestions) * 100)
-                        : 0)
-            ),
-            rank: index + 1
-        }));
-    }
-    const processedQuestions = questionResults.map((question, qIndex) => {
-        const options = question.options || question.results || question.answers || [];
-        return {
-            text: question.text || question.questionText || question.question || `Question ${qIndex + 1}`,
-            totalResponses: question.totalResponses || question.total_responses || 0,
-            options: Array.isArray(options)
-                ? options.map((option, oIndex) => ({
-                    text:
-                        option.text ||
-                        option.optionText ||
-                        option.answer ||
-                        option.option ||
-                        `Option ${oIndex + 1}`,
-                    count: parseInt(
-                        option.count ||
-                            option.responseCount ||
-                            option.responses ||
-                            0
-                    ),
-                    isCorrect: Boolean(
-                        option.isCorrect ||
-                            option.is_correct ||
-                            false
-                    )
-                }))
-                : []
-        };
-    });
-
-    // Estimate totalResponses if not provided
-    if (totalResponses === 0 && processedQuestions.length > 0) {
-        totalResponses = Math.max(...processedQuestions.map(q => q.totalResponses || 0));
-    }
-
-    pollResults.value = {
-        totalResponses: totalResponses,
-        type: results.type || poll?.type || "poll",
-        userScores: userScores,
-        questions: processedQuestions
-    };
-}
-
-
-
-function closeResultsDialog() {
-    if (selectedPoll.value?.id) {
-        pollService.stopRealTimeResults(selectedPoll.value.id)
-    }
-    resultsDialog.value = false
-    selectedPoll.value = null
-    pollResults.value = null
-}
-
-function getBarColor(index) {
-  const colors = [
-    '#1976d2', '#388e3c', '#f57c00', '#d32f2f', '#7b1fa2', '#0288d1'
-  ]
-  return colors[index % colors.length]
-}
 
 function formatDateTime(dateTime) {
   if (!dateTime) return "Not scheduled"
   return new Date(dateTime).toLocaleString()
 }
 
-function exportToCSV() {
-  exportResultsToCSV(pollResults.value, selectedPoll.value)
-}
-
-function exportToPDF() {
-  exportResultsToPDF(pollResults.value, selectedPoll.value)
+const components = {
+  PollResultsView
 }
 
 // Lifecycle
@@ -1554,7 +1695,6 @@ onMounted(() => {
 
 </script>
 
-
 <style scoped>
 .section-block {
   border-radius: 8px;
@@ -1564,6 +1704,7 @@ onMounted(() => {
   height: 100%;
   display: flex;
   flex-direction: column;
+  transition: all 0.3s ease;
 }
 
 .poll-card .v-card-text, .class-card .v-card-text {
@@ -1579,5 +1720,83 @@ onMounted(() => {
   transform: translateY(-5px);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
 }
-</style>
 
+/* Selected card styling */
+.selected-card {
+  border: 2px solid #1976d2 !important;
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3) !important;
+  background-color: rgba(25, 118, 210, 0.05);
+}
+
+/* Hover effect for poll cards */
+.poll-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+/* Speed dial positioning */
+.v-speed-dial {
+  z-index: 1000;
+}
+
+/* Bulk actions styling */
+.v-alert.dense {
+  border-radius: 8px;
+}
+
+/* Drag and Drop styling */
+.draggable-question {
+  cursor: grab;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+
+
+/* Preview Panel Styling */
+.preview-panel {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+  background: #fafafa;
+}
+
+.preview-content {
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.question-preview {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 12px;
+  border-left: 4px solid #1976d2;
+}
+
+.question-preview:hover {
+  background: #f0f2f5;
+  transition: background-color 0.3s ease;
+}
+
+/* Preview panel scrollbar styling */
+.preview-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.preview-panel::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+
+.preview-panel::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+.preview-panel::-webkit-scrollbar-thumb:hover {
+  background: #a1a1a1;
+}
+</style>
