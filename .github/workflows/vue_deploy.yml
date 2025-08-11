@@ -1,4 +1,4 @@
-name: AWS DEPLOY TO Prod
+name: AWS DEPLOY
 
 on:
   push:
