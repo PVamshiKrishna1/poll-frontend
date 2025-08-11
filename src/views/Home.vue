@@ -290,15 +290,27 @@
           <div v-else-if="pollStarted && currentQuestionIndex < questions.length">
             <v-progress-linear :value="((currentQuestionIndex + 1) / questions.length) * 100" color="primary" class="mb-4" />
             
-            <div class="d-flex justify-space-between align-center mb-4">
-              <div class="timer-bar d-flex align-center">
-                <v-icon color="primary" class="mr-1">mdi-timer</v-icon>
-                <span class="text-h6">{{ timeRemaining }}s</span>
-              </div>
-              <div class="text-body-2 grey--text">
-                Question {{ currentQuestionIndex + 1 }} of {{ questions.length }}
-              </div>
+            <div :class="timerBarClasses">
+              <v-icon :color="timerIconColor" class="mr-1" :class="{ 'timer-pulse': isTimerCritical }">
+                {{ timerIcon }}
+              </v-icon>
+              <span class="text-h6" :class="{ 'timer-pulse': isTimerCritical }">{{ timeRemaining }}s</span>
+              <span v-if="isTimerCritical" class="ml-2 text-caption">HURRY!</span>
             </div>
+
+                        <v-alert 
+              v-if="isTimerCritical && timeRemaining > 0" 
+              type="warning" 
+              dense 
+              class="mb-3 timer-warning-alert"
+              border="left"
+            >
+              <div class="d-flex align-center">
+                <v-icon class="mr-2 timer-pulse">mdi-alert</v-icon>
+                Only {{ timeRemaining }} seconds remaining! Select an answer quickly.
+              </div>
+            </v-alert>
+
 
             <!-- Real-time Answer Status -->
             <div v-if="answerSentStatus" class="mb-3">
@@ -334,11 +346,12 @@
 
             <v-card-actions class="justify-end">
               <v-btn 
-                  color="primary" 
-                  @click="handleSubmitAndNext" 
-                  :disabled="!currentAnswer"
-                  size="large"
-                >
+  :color="submitButtonColor"
+  @click="handleSubmitAndNext" 
+  :disabled="!currentAnswer"
+  size="large"
+  :class="{ 'timer-pulse': isTimerCritical && currentAnswer }"
+>
                   {{ currentQuestionIndex === questions.length - 1 ? 'Complete Quiz' : 'Next Question' }}
                   <v-icon right v-if="currentQuestionIndex < questions.length - 1">mdi-arrow-right</v-icon>
                   <v-icon right v-else>mdi-check</v-icon>
@@ -581,6 +594,36 @@ const classCompletedPolls = computed(() => {
 const currentQuestion = computed(() =>
   questions.value[currentQuestionIndex.value] || {}
 )
+// Timer warning computed properties
+const isTimerCritical = computed(() => timeRemaining.value <= 10 && timeRemaining.value > 0)
+const isTimerDanger = computed(() => timeRemaining.value <= 5 && timeRemaining.value > 0)
+
+const timerBarClasses = computed(() => {
+  const baseClasses = 'timer-bar d-flex align-center'
+  if (isTimerDanger.value) {
+    return `${baseClasses} timer-danger`
+  } else if (isTimerCritical.value) {
+    return `${baseClasses} timer-warning`
+  }
+  return baseClasses
+})
+
+const timerIcon = computed(() => {
+  if (isTimerDanger.value) return 'mdi-alert-octagon'
+  if (isTimerCritical.value) return 'mdi-timer-alert'
+  return 'mdi-timer'
+})
+
+const timerIconColor = computed(() => {
+  if (isTimerDanger.value) return 'white'
+  if (isTimerCritical.value) return 'white'
+  return 'white'
+})
+
+const submitButtonColor = computed(() => {
+  if (isTimerCritical.value && currentAnswer.value) return 'warning'
+  return 'primary'
+})
 
 function getActivePollsCount(className) {
   return polls.value.filter(p =>
@@ -638,6 +681,16 @@ function getOptionValue(option) {
   return typeof option === 'object'
     ? option.value || option.text || option.label || String(option)
     : String(option)
+}
+
+function getSelectedOptionText(selectedValue) {
+  if (!currentQuestion.value?.options) return selectedValue
+  
+  const option = currentQuestion.value.options.find(opt => 
+    getOptionValue(opt) === selectedValue
+  )
+  
+  return option ? getOptionLabel(option) : selectedValue
 }
 
 function openPoll(poll) {
@@ -722,6 +775,28 @@ function handleAnswerChange() {
   answerSentStatus.value = null
 }
 
+// Handle when timer reaches zero
+async function handleTimeUp() {
+  stopTimer()
+  showSnackbar('Time\'s up! Moving to next question.', 'warning')
+  
+  // Submit current answer if selected, otherwise submit null
+  if (currentAnswer.value) {
+    await submitCurrentAnswer()
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }
+  
+  // Move to next question or complete quiz
+  if (currentQuestionIndex.value < questions.value.length - 1) {
+    currentQuestionIndex.value++
+    currentAnswer.value = ''
+    answerSentStatus.value = null
+    startTimer()
+  } else {
+    await completePollAndClose()
+  }
+}
+
 async function handleSubmitAndNext() {
   if (!currentAnswer.value) {
     showSnackbar('Please select an answer before proceeding.', 'warning')
@@ -751,7 +826,7 @@ async function completePollAndClose() {
         saveCompletedPoll(selectedPoll.value.id)
         saveCompletionTime(selectedPoll.value.id)
         
-        showSnackbar(`${selectedPoll.value.type || 'Poll'} completed successfully!`, 'success')
+        showSnackbar(`${selectedPoll.value.type || 'Poll'} completed successfully! Thank you for participating.`, 'success')
         closePoll()
         await loadAllPolls()
 
@@ -785,11 +860,11 @@ async function submitCurrentAnswer() {
             userInfo
         )
 
+        const selectedOptionText = getSelectedOptionText(currentAnswer.value)
         answerSentStatus.value = {
             type: 'success',
-            message: `Answer submitted and saved!`
+            message: `Answer submitted: "${selectedOptionText}"`
         }
-
         setTimeout(() => {
             answerSentStatus.value = null
         }, 1500)

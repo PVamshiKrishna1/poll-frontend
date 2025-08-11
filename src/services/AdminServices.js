@@ -204,17 +204,32 @@ export default {
       });
   },
 
-  getAllClasses() {
+  getAllClasses(includeArchived = false) {
     const token = localStorage.getItem("authToken");
     if (!token) throw new Error("No authentication token found.");
 
+    const params = includeArchived ? '?includeArchived=true' : '';
     return apiClient
-      .get("/admin/classes", {
+      .get(`/admin/classes${params}`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       .then(res => res.data)
       .catch(error => {
         throw new Error(`Failed to load classes: ${error.response?.data?.message || error.message}`);
+      });
+  },
+
+  getArchivedClasses() {
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .get("/admin/classes/archived", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => res.data)
+      .catch(error => {
+        throw new Error(`Failed to load archived classes: ${error.response?.data?.message || error.message}`);
       });
   },
 
@@ -479,6 +494,128 @@ export default {
     } catch (error) {
       return false;
     }
+  },
+
+  archivePoll(pollId) {
+    if (!pollId) {
+      return Promise.reject(new Error('Poll ID is required'));
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .put(`/polls/${pollId}/archive`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => res.data)
+      .catch(error => {
+        throw new Error(`Failed to archive poll: ${error.response?.data?.message || error.message}`);
+      });
+  },
+
+  suspendUser(userId) {
+    if (!userId) {
+      return Promise.reject(new Error('User ID is required'));
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .put(`/admin/users/${userId}/suspend`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => res.data)
+      .catch(error => {
+        throw new Error(`Failed to suspend user: ${error.response?.data?.message || error.message}`);
+      });
+  },
+
+  getSuspendedUsers() {
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .get("/admin/users/suspended", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => Array.isArray(res.data) ? res.data : [])
+      .catch(error => {
+        throw new Error(`Failed to load suspended users: ${error.response?.data?.message || error.message}`);
+      });
+  },
+
+  restoreUser(userId) {
+    if (!userId) {
+      return Promise.reject(new Error('User ID is required'));
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .put(`/admin/users/${userId}/restore`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => res.data)
+      .catch(error => {
+        throw new Error(`Failed to restore user: ${error.response?.data?.message || error.message}`);
+      });
+  },
+
+  archiveClass(classId) {
+    if (!classId) {
+      return Promise.reject(new Error('Class ID is required'));
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .put(`/admin/classes/${classId}/archive`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => res.data)
+      .catch(error => {
+        throw new Error(`Failed to archive class: ${error.response?.data?.message || error.message}`);
+      });
+  },
+
+  restoreClass(classId) {
+    if (!classId) {
+      return Promise.reject(new Error('Class ID is required'));
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .put(`/admin/classes/${classId}/restore`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => res.data)
+      .catch(error => {
+        throw new Error(`Failed to restore class: ${error.response?.data?.message || error.message}`);
+      });
+  },
+
+  getUserResponses(userId) {
+    if (!userId) {
+      return Promise.reject(new Error('User ID is required'));
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) throw new Error("No authentication token found.");
+
+    return apiClient
+      .get(`/admin/users/${userId}/responses`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => res.data)
+      .catch(error => {
+        throw new Error(`Failed to load user responses: ${error.response?.data?.message || error.message}`);
+      });
   },
 
   getCurrentUser() {
