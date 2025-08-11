@@ -184,6 +184,38 @@
           </div>
         </v-overlay>
 
+        <!-- Confirmation Dialog -->
+        <v-dialog v-model="confirmDialog.show" max-width="400px">
+          <v-card>
+            <v-card-title class="font-weight-bold">
+              {{ confirmDialog.title }}
+            </v-card-title>
+            <v-card-text>
+              {{ confirmDialog.message }}
+            </v-card-text>
+            <v-card-actions>
+              <v-spacer></v-spacer>
+              <v-btn @click="confirmDialog.show = false">Cancel</v-btn>
+              <v-btn 
+                :color="confirmDialog.confirmColor || 'primary'" 
+                @click="confirmAction"
+              >
+                {{ confirmDialog.confirmText || 'OK' }}
+              </v-btn>
+            </v-card-actions>
+          </v-card>
+        </v-dialog>
+
+        <!-- Loading Overlay -->
+        <v-overlay v-model="refreshing" class="align-center justify-center">
+          <v-progress-circular
+            indeterminate
+            size="64"
+            color="primary"
+          />
+          <p class="mt-4">Refreshing data...</p>
+        </v-overlay>
+
         <!-- Active Polls/Quizzes -->
         <v-sheet class="section-block mb-8 pa-4" elevation="1">
           <div class="d-flex align-center justify-space-between mb-4">
@@ -340,12 +372,21 @@
                 </v-card-title>
                 <v-card-text>
                   <p class="text-body-2">{{ poll.description }}</p>
+                  <p class="mt-2 text-body-2"><strong>Published to:</strong> 
+                    <v-chip small :color="poll.visibility === 'All Participants' ? 'grey' : 'green'" text-color="white" class="ml-1">
+                      {{ poll.visibility || 'All Participants' }}
+                    </v-chip>
+                  </p>
                   <v-chip small color="grey" text-color="white">Closed</v-chip>
                 </v-card-text>
                 <v-card-actions>
                   <v-btn small outlined color="success" @click="viewResults(poll)">
                     <v-icon small left>mdi-chart-bar</v-icon>
                     View Results
+                  </v-btn>
+                  <v-btn small outlined color="primary" @click="reactivatePoll(poll.id, i)">
+                    <v-icon small left>mdi-restore</v-icon>
+                    Reactivate
                   </v-btn>
                 </v-card-actions>
               </v-card>
@@ -355,6 +396,18 @@
             No archived polls or quizzes.
           </div>
         </v-sheet>
+
+        <!-- Floating Refresh Button -->
+        <v-fab
+          location="bottom end"
+          size="large"
+          color="info"
+          icon="mdi-refresh"
+          @click="refreshData"
+          :loading="refreshing"
+          app
+          style="z-index: 9999;"
+        />
 
         <PollResultsView
           v-model="showResultsDialog"
@@ -369,9 +422,6 @@
             <v-toolbar color="primary" dark>
               <v-toolbar-title>{{ editIndex >= 0 ? 'Edit ' + (currentPoll.type === 'quiz' ? 'Quiz' : 'Poll') : 'Create New Poll/Quiz' }}</v-toolbar-title>
               <v-spacer></v-spacer>
-              <v-btn icon @click="togglePreview" :color="showPreview ? 'amber' : 'white'">
-                <v-icon>mdi-eye</v-icon>
-              </v-btn>
               <v-btn icon @click="closeDialog">
                 <v-icon>mdi-close</v-icon>
               </v-btn>
@@ -807,6 +857,7 @@ const dialog = ref(false)
 const editIndex = ref(-1)
 const loading = ref(false)
 const saving = ref(false)
+const refreshing = ref(false)
 const errorSnackbar = ref(false)
 const successSnackbar = ref(false)
 const errorMessage = ref('')
@@ -828,8 +879,15 @@ const bulkAction = ref(null)
 // Questions container reference
 const questionsContainer = ref(null)
 
-// Preview Mode variables
-const showPreview = ref(false)
+// Confirmation Dialog variables
+const confirmDialog = ref({
+  show: false,
+  title: '',
+  message: '',
+  confirmText: 'OK',
+  confirmColor: 'primary',
+  action: null
+})
 
 // AI-related reactive variables
 const creationOptionsDialog = ref(false)
@@ -1046,63 +1104,56 @@ function clearSelection() {
 async function bulkDeletePolls() {
   if (selectedPolls.value.length === 0) return
   
-  const confirmMessage = `Are you sure you want to delete ${selectedPolls.value.length} selected item(s)?`
-  if (!confirm(confirmMessage)) return
-  
-  try {
-    loading.value = true
-    for (const pollId of selectedPolls.value) {
-      await pollService.deletePoll(pollId)
-    }
-    showSuccess(`${selectedPolls.value.length} item(s) deleted successfully`)
-    await loadPolls()
-    clearSelection()
-  } catch (error) {
-    showError('Failed to delete some items')
-  } finally {
-    loading.value = false
-  }
+  showConfirmDialog(
+    'Bulk Delete',
+    `Are you sure you want to delete ${selectedPolls.value.length} selected item(s)? This action cannot be undone.`,
+    async () => {
+      try {
+        loading.value = true
+        for (const pollId of selectedPolls.value) {
+          await pollService.deletePoll(pollId)
+        }
+        showSuccess(`${selectedPolls.value.length} item(s) deleted successfully`)
+        await loadPolls()
+        clearSelection()
+      } catch (error) {
+        showError('Failed to delete some items')
+      } finally {
+        loading.value = false
+      }
+    },
+    'Delete All',
+    'error'
+  )
 }
 
 async function bulkArchivePolls() {
   if (selectedPolls.value.length === 0) return
   
-  const confirmMessage = `Are you sure you want to archive ${selectedPolls.value.length} selected item(s)?`
-  if (!confirm(confirmMessage)) return
-  
-  try {
-    loading.value = true
-    for (const pollId of selectedPolls.value) {
-      await pollService.archivePoll(pollId)
-    }
-    showSuccess(`${selectedPolls.value.length} item(s) archived successfully`)
-    await loadPolls()
-    clearSelection()
-  } catch (error) {
-    showError('Failed to archive some items')
-  } finally {
-    loading.value = false
-  }
+  showConfirmDialog(
+    'Bulk Archive',
+    `Are you sure you want to archive ${selectedPolls.value.length} selected item(s)? They will be moved to the archived section.`,
+    async () => {
+      try {
+        loading.value = true
+        for (const pollId of selectedPolls.value) {
+          await pollService.archivePoll(pollId)
+        }
+        showSuccess(`${selectedPolls.value.length} item(s) archived successfully`)
+        await loadPolls()
+        clearSelection()
+      } catch (error) {
+        showError('Failed to archive some items')
+      } finally {
+        loading.value = false
+      }
+    },
+    'Archive All',
+    'orange'
+  )
 }
 
 
-
-// Preview Mode Functions
-function togglePreview() {
-  showPreview.value = !showPreview.value
-}
-
-function isCorrectPreviewOption(question, optionIndex) {
-  if (currentPoll.value.type !== 'quiz') return false
-  
-  if (question.type === 'Multiple Choice') {
-    return question.correctAnswerIndex === optionIndex
-  }
-  if (question.type === 'True/False') {
-    return question.correctAnswer === question.options[optionIndex]
-  }
-  return false
-}
 
 // Poll creation dialog functions
 function showCreationOptions() {
@@ -1475,28 +1526,82 @@ async function deletePoll(id) {
   const poll = polls.value.find(p => p.id === id)
   const type = poll?.type === 'quiz' ? 'quiz' : 'poll'
   
-  if (!confirm(`Are you sure you want to delete this ${type}?`)) return
-  try {
-    await pollService.deletePoll(id)
-    showSuccess(`${type === 'quiz' ? 'Quiz' : 'Poll'} deleted successfully`)
-    await loadPolls()
-  } catch {
-    showError('Delete failed')
-  }
+  showConfirmDialog(
+    `Delete ${type === 'quiz' ? 'Quiz' : 'Poll'}`,
+    `Are you sure you want to delete this ${type}? This action cannot be undone.`,
+    async () => {
+      try {
+        await pollService.deletePoll(id)
+        showSuccess(`${type === 'quiz' ? 'Quiz' : 'Poll'} deleted successfully`)
+        await loadPolls()
+      } catch {
+        showError('Delete failed')
+      }
+    },
+    'Delete',
+    'error'
+  )
 }
 
 async function archivePoll(id) {
   const poll = polls.value.find(p => p.id === id)
   const type = poll?.type === 'quiz' ? 'quiz' : 'poll'
   
-  if (!confirm(`Are you sure you want to archive this ${type}?`)) return
-  try {
-    await pollService.archivePoll(id)
-    showSuccess(`${type === 'quiz' ? 'Quiz' : 'Poll'} archived successfully`)
-    await loadPolls()
-  } catch {
-    showError('Archive failed')
+  showConfirmDialog(
+    `Archive ${type === 'quiz' ? 'Quiz' : 'Poll'}`,
+    `Are you sure you want to archive this ${type}? It will be moved to the archived section.`,
+    async () => {
+      try {
+        await pollService.archivePoll(id)
+        showSuccess(`${type === 'quiz' ? 'Quiz' : 'Poll'} archived successfully`)
+        await loadPolls()
+      } catch {
+        showError('Archive failed')
+      }
+    },
+    'Archive',
+    'orange'
+  )
+}
+
+async function reactivatePoll(id) {
+  const poll = polls.value.find(p => p.id === id)
+  const type = poll?.type === 'quiz' ? 'quiz' : 'poll'
+  
+  showConfirmDialog(
+    `Reactivate ${type === 'quiz' ? 'Quiz' : 'Poll'}`,
+    `Are you sure you want to reactivate this ${type}? It will be moved back to the active section.`,
+    async () => {
+      try {
+        await pollService.reactivatePoll(id)
+        showSuccess(`${type === 'quiz' ? 'Quiz' : 'Poll'} reactivated successfully`)
+        await loadPolls()
+      } catch {
+        showError('Reactivation failed')
+      }
+    },
+    'Reactivate',
+    'success'
+  )
+}
+
+// Confirmation Dialog Functions
+function showConfirmDialog(title, message, action, confirmText = 'OK', confirmColor = 'primary') {
+  confirmDialog.value = {
+    show: true,
+    title,
+    message,
+    confirmText,
+    confirmColor,
+    action
   }
+}
+
+function confirmAction() {
+  if (confirmDialog.value.action) {
+    confirmDialog.value.action()
+  }
+  confirmDialog.value.show = false
 }
 
 function editPoll(poll, idx) {
@@ -1683,6 +1788,21 @@ function formatDateTime(dateTime) {
   return new Date(dateTime).toLocaleString()
 }
 
+async function refreshData() {
+  refreshing.value = true
+  try {
+    await Promise.all([
+      loadPolls(),
+      loadClassNames()
+    ])
+    showSuccess('Data refreshed successfully')
+  } catch (error) {
+    showError('Failed to refresh data')
+  } finally {
+    refreshing.value = false
+  }
+}
+
 const components = {
   PollResultsView
 }
@@ -1752,51 +1872,4 @@ onMounted(() => {
 }
 
 
-
-/* Preview Panel Styling */
-.preview-panel {
-  position: sticky;
-  top: 20px;
-  max-height: calc(100vh - 200px);
-  overflow-y: auto;
-  background: #fafafa;
-}
-
-.preview-content {
-  background: white;
-  border-radius: 8px;
-  padding: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.question-preview {
-  background: #f8f9fa;
-  border-radius: 8px;
-  padding: 12px;
-  border-left: 4px solid #1976d2;
-}
-
-.question-preview:hover {
-  background: #f0f2f5;
-  transition: background-color 0.3s ease;
-}
-
-/* Preview panel scrollbar styling */
-.preview-panel::-webkit-scrollbar {
-  width: 6px;
-}
-
-.preview-panel::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 3px;
-}
-
-.preview-panel::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
-  border-radius: 3px;
-}
-
-.preview-panel::-webkit-scrollbar-thumb:hover {
-  background: #a1a1a1;
-}
 </style>

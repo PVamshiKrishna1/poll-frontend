@@ -136,7 +136,7 @@ export default {
         const token = localStorage.getItem("authToken");
         if (!token) throw new Error("No authentication token found.");
         return apiClient
-            .patch(`/polls/${pollId}/archive`, {}, {
+            .put(`/polls/${pollId}/archive`, {}, {
                 headers: { Authorization: `Bearer ${token}` }
             })
             .then(res => {
@@ -145,6 +145,24 @@ export default {
             })
             .catch(error => {
                 console.error(`[pollService] Error archiving poll ${pollId}:`, error.response?.data?.message || error.message);
+                throw error;
+            });
+    },
+
+    reactivatePoll(pollId) {
+        console.log(`[pollService] Reactivating poll ${pollId}`);
+        const token = localStorage.getItem("authToken");
+        if (!token) throw new Error("No authentication token found.");
+        return apiClient
+            .put(`/polls/${pollId}/reactivate`, {}, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            .then(res => {
+                console.log(`[pollService] Poll ${pollId} reactivated successfully`);
+                return res.data;
+            })
+            .catch(error => {
+                console.error(`[pollService] Error reactivating poll ${pollId}:`, error.response?.data?.message || error.message);
                 throw error;
             });
     },
