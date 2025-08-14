@@ -398,16 +398,19 @@
         </v-sheet>
 
         <!-- Floating Refresh Button -->
-        <v-fab
-          location="bottom end"
+        <v-btn
+          fab
+          fixed
+          bottom
+          right
           size="large"
           color="info"
-          icon="mdi-refresh"
           @click="refreshData"
           :loading="refreshing"
-          app
-          style="z-index: 9999;"
-        />
+          style="position: fixed; bottom: 24px; right: 24px; z-index: 1000;"
+        >
+          <v-icon>mdi-refresh</v-icon>
+        </v-btn>
 
         <PollResultsView
           v-model="showResultsDialog"
@@ -762,68 +765,7 @@
         </v-snackbar>
       </v-container>
 
-      <!-- Quick Actions Floating Button -->
-      <v-speed-dial
-        v-model="speedDial"
-        fixed
-        bottom
-        right
-        direction="up"
-        transition="slide-y-reverse-transition"
-      >
-        <template v-slot:activator>
-          <v-btn
-            v-model="speedDial"
-            color="primary"
-            dark
-            large
-            fab
-          >
-            <v-icon v-if="speedDial">mdi-close</v-icon>
-            <v-icon v-else>mdi-plus</v-icon>
-          </v-btn>
-        </template>
 
-        <v-btn
-          fab
-          dark
-          small
-          color="success"
-          @click="quickCreatePoll"
-        >
-          <v-icon>mdi-poll</v-icon>
-        </v-btn>
-
-        <v-btn
-          fab
-          dark
-          small
-          color="orange"
-          @click="quickCreateQuiz"
-        >
-          <v-icon>mdi-help-circle</v-icon>
-        </v-btn>
-
-        <v-btn
-          fab
-          dark
-          small
-          color="blue"
-          @click="openAIDialog"
-        >
-          <v-icon>mdi-robot</v-icon>
-        </v-btn>
-
-        <v-btn
-          fab
-          dark
-          small
-          color="purple"
-          @click="navigateTo('class-management')"
-        >
-          <v-icon>mdi-account-group</v-icon>
-        </v-btn>
-      </v-speed-dial>
     </v-main>
   </v-app>
 </template>
@@ -840,7 +782,6 @@ import PollResultsView from '../components/PollResultsView.vue'
 // Router setup
 const router = useRouter()
 const drawer = ref(false)
-const speedDial = ref(false)
 
 function navigateTo(view) {
   drawer.value = false
@@ -1050,7 +991,6 @@ function showSuccess(msg) {
 
 // Quick Actions Functions
 function quickCreatePoll() {
-  speedDial.value = false
   editIndex.value = -1
   Object.assign(currentPoll.value, {
     title: '',
@@ -1069,7 +1009,6 @@ function quickCreatePoll() {
 }
 
 function quickCreateQuiz() {
-  speedDial.value = false
   editIndex.value = -1
   Object.assign(currentPoll.value, {
     title: '',
